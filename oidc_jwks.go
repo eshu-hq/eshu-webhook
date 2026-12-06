@@ -5,7 +5,6 @@ package webhook
 
 import (
 	"context"
-	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rsa"
@@ -84,8 +83,9 @@ func (v *JWKSVerifier) lookupKey(ctx context.Context, kid string) (jwkPublicKey,
 	}
 
 	// Detach from caller cancellation so a disconnecting client cannot abort
-	// an in-flight key-rotation refresh and poison the cooldown window; the
-	// fetch remains bounded by v.client.Timeout and refreshCooldown.
+	// an in-flight key-rotation refresh and poison the cooldown window. The
+	// fetch is bounded by v.client.Timeout (10s by default), serialized by
+	// refreshMu, and rate-limited by refreshCooldown once a cached key set exists.
 	fetchedKeys, ttl, err := v.fetchJWKS(context.WithoutCancel(ctx))
 	v.mu.Lock()
 	if v.keys != nil || err == nil {
@@ -202,13 +202,9 @@ func parseJWKEntry(entry jwkEntry) (jwkPublicKey, bool) {
 		uncompressed[0] = 0x04
 		copy(uncompressed[1:33], xBytes)
 		copy(uncompressed[33:65], yBytes)
-		if _, err := ecdh.P256().NewPublicKey(uncompressed); err != nil {
+		pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), uncompressed)
+		if err != nil {
 			return jwkPublicKey{}, false
-		}
-		pub := &ecdsa.PublicKey{
-			Curve: elliptic.P256(),
-			X:     new(big.Int).SetBytes(xBytes),
-			Y:     new(big.Int).SetBytes(yBytes),
 		}
 		return jwkPublicKey{alg: entry.Alg, ecdsa: pub}, true
 	default:

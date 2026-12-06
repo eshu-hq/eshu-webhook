@@ -441,3 +441,57 @@ func TestTelemetryGCPFreshnessOIDCNeverLogsTokensOrClaims(t *testing.T) {
 		}
 	}
 }
+
+func TestNewServerWiresGoogleOIDCVerifierFromConfig(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{
+		"ESHU_WEBHOOK_INTAKE_URL":            "http://127.0.0.1:1",
+		"ESHU_WEBHOOK_INTAKE_TOKEN":          "test-token",
+		"ESHU_GCP_FRESHNESS_OIDC_AUDIENCE":   testOIDCAudience,
+		"ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA": testOIDCAllowedSA,
+	}
+	cfg, err := LoadConfig(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("LoadConfig(oidc) error = %v", err)
+	}
+	srv, err := NewServer(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewServer(oidc) error = %v", err)
+	}
+	jwks, ok := srv.oidcVerifier.(*JWKSVerifier)
+	if !ok || jwks == nil {
+		t.Fatalf("NewServer(oidc) oidcVerifier = %T (%v), want *JWKSVerifier", srv.oidcVerifier, srv.oidcVerifier)
+	}
+	if jwks.jwksURL != googleJWKSURL || jwks.client == nil || jwks.client.Timeout != defaultJWKSFetchTimeout {
+		t.Fatalf("default verifier = (url=%q client=%+v), want (%q timeout=%v)",
+			jwks.jwksURL, jwks.client, googleJWKSURL, defaultJWKSFetchTimeout)
+	}
+	hsTok := signJWTWithHeader(t,
+		map[string]any{"alg": "HS256", "kid": "kid-1"},
+		defaultOIDCClaims(time.Now().UTC(), testOIDCAudience, testOIDCAllowedSA),
+		[]byte("secret"),
+	)
+	req := httptest.NewRequest(http.MethodPost, "/webhook/gcp-freshness", nil)
+	req.Header.Set("Authorization", "Bearer "+hsTok)
+	if _, reason, err := srv.authenticateGCPFreshness(req); !errors.Is(err, ErrOIDCUnsupportedAlg) || reason != reasonBadOIDCToken {
+		t.Fatalf("authenticateGCPFreshness(default verifier) = (%q, %v), want (%q, ErrOIDCUnsupportedAlg)",
+			reason, err, reasonBadOIDCToken)
+	}
+
+	srvDisabled, err := NewServerWithClient(testConfig(), nil)
+	if err != nil {
+		t.Fatalf("NewServerWithClient(disabled) error = %v", err)
+	}
+	if srvDisabled.oidcVerifier != nil {
+		t.Fatalf("NewServerWithClient(disabled) oidcVerifier = %T, want nil", srvDisabled.oidcVerifier)
+	}
+	reqDisabled := httptest.NewRequest(http.MethodPost, "/webhook/gcp-freshness",
+		bytes.NewReader(readGCPFixture(t, "asset_change.push.json")))
+	reqDisabled.Header.Set("Authorization", "Bearer "+hsTok)
+	rec := httptest.NewRecorder()
+	srvDisabled.Mux().ServeHTTP(rec, reqDisabled)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("disabled OIDC status = %d, want 401", rec.Code)
+	}
+}
