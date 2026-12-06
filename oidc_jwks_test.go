@@ -8,11 +8,14 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"math/big"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -270,5 +273,199 @@ func TestJWKSValidationCacheControlAndConcurrentCalls(t *testing.T) {
 	)
 	if _, err := verifier.Verify(t.Context(), weakTok, testOIDCAudience); !errors.Is(err, ErrOIDCUnknownKeyID) {
 		t.Fatalf("Verify(weak RSA JWK) error = %v, want ErrOIDCUnknownKeyID", err)
+	}
+}
+
+func TestJWKSVerifierCanceledCallerDoesNotPoisonCooldown(t *testing.T) {
+	t.Parallel()
+
+	t.Run("pre-canceled context fails fast without poisoning cooldown", func(t *testing.T) {
+		t.Parallel()
+
+		baseNow := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+		clock := newFakeClock(baseNow)
+		rsaKey1, jwk1 := generateRSAJWK(t, "kid-1")
+		rsaKey2, jwk2 := generateRSAJWK(t, "kid-2")
+		jwks := newTestJWKSFixture(t, jwk1)
+
+		verifier, err := NewJWKSVerifier(JWKSVerifierConfig{
+			JWKSURL:    jwks.server.URL,
+			HTTPClient: jwks.server.Client(),
+			Now:        clock.Now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		tok1 := signJWTWithHeader(t,
+			map[string]any{"alg": "RS256", "kid": "kid-1"},
+			defaultOIDCClaims(clock.Now(), testOIDCAudience, testOIDCAllowedSA),
+			rsaKey1,
+		)
+		if _, err := verifier.Verify(t.Context(), tok1, testOIDCAudience); err != nil {
+			t.Fatalf("Verify(initial kid-1) error = %v", err)
+		}
+
+		// Rotate keys and advance past the 30s cooldown while cache is still warm.
+		jwks.setKeys(jwk1, jwk2)
+		clock.Advance(31 * time.Second)
+		tok2 := signJWTWithHeader(t,
+			map[string]any{"alg": "RS256", "kid": "kid-2"},
+			defaultOIDCClaims(clock.Now(), testOIDCAudience, testOIDCAllowedSA),
+			rsaKey2,
+		)
+
+		canceledCtx, cancel := context.WithCancel(t.Context())
+		cancel()
+		_, err = verifier.Verify(canceledCtx, tok2, testOIDCAudience)
+		if !errors.Is(err, ErrOIDCJWKSFetch) || !errors.Is(err, context.Canceled) {
+			t.Fatalf("Verify(canceled caller) error = %v, want ErrOIDCJWKSFetch wrapping context.Canceled", err)
+		}
+		if hits := jwks.hits.Load(); hits != 1 {
+			t.Fatalf("jwks hits after pre-canceled caller = %d, want 1", hits)
+		}
+
+		// A live caller immediately after must still refresh and verify kid-2.
+		if _, err := verifier.Verify(t.Context(), tok2, testOIDCAudience); err != nil {
+			t.Fatalf("Verify(live caller after canceled caller) error = %v, want nil", err)
+		}
+		if hits := jwks.hits.Load(); hits != 2 {
+			t.Fatalf("jwks hits after live rotation refresh = %d, want 2", hits)
+		}
+	})
+
+	t.Run("mid-flight caller disconnect does not abort rotation refresh", func(t *testing.T) {
+		t.Parallel()
+
+		baseNow := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+		clock := newFakeClock(baseNow)
+		rsaKey1, jwk1 := generateRSAJWK(t, "kid-1")
+		rsaKey2, jwk2 := generateRSAJWK(t, "kid-2")
+
+		var hits atomic.Int64
+		inFlight := make(chan struct{})
+		release := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			n := hits.Add(1)
+			keys := []testJWK{jwk1}
+			if n >= 2 {
+				close(inFlight)
+				select {
+				case <-release:
+				case <-r.Context().Done():
+					return
+				}
+				keys = []testJWK{jwk1, jwk2}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": keys})
+		}))
+		t.Cleanup(srv.Close)
+
+		verifier, err := NewJWKSVerifier(JWKSVerifierConfig{
+			JWKSURL:    srv.URL,
+			HTTPClient: srv.Client(),
+			Now:        clock.Now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		tok1 := signJWTWithHeader(t,
+			map[string]any{"alg": "RS256", "kid": "kid-1"},
+			defaultOIDCClaims(clock.Now(), testOIDCAudience, testOIDCAllowedSA),
+			rsaKey1,
+		)
+		if _, err := verifier.Verify(t.Context(), tok1, testOIDCAudience); err != nil {
+			t.Fatalf("Verify(initial kid-1) error = %v", err)
+		}
+
+		clock.Advance(31 * time.Second)
+		tok2 := signJWTWithHeader(t,
+			map[string]any{"alg": "RS256", "kid": "kid-2"},
+			defaultOIDCClaims(clock.Now(), testOIDCAudience, testOIDCAllowedSA),
+			rsaKey2,
+		)
+
+		callerCtx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			_, verifyErr := verifier.Verify(callerCtx, tok2, testOIDCAudience)
+			done <- verifyErr
+		}()
+
+		<-inFlight
+		cancel()
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatalf("Verify(in-flight refresh detached from caller cancel) error = %v, want nil", err)
+		}
+
+		// Subsequent live caller must succeed immediately without cooldown poisoning.
+		if _, err := verifier.Verify(t.Context(), tok2, testOIDCAudience); err != nil {
+			t.Fatalf("Verify(subsequent live caller) error = %v, want nil", err)
+		}
+		if got := hits.Load(); got != 2 {
+			t.Fatalf("jwks hits = %d, want 2", got)
+		}
+	})
+}
+
+func TestParseCacheControlMaxAgeDirectiveOrderAndOverflow(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		header  string
+		wantTTL time.Duration
+		wantOK  bool
+	}{
+		{
+			name:    "no-store after max-age overrides max-age",
+			header:  "public, max-age=3600, no-store",
+			wantTTL: 0,
+			wantOK:  true,
+		},
+		{
+			name:    "no-cache after max-age overrides max-age",
+			header:  "public, max-age=3600, no-cache",
+			wantTTL: 0,
+			wantOK:  true,
+		},
+		{
+			name:    "uppercase no-store after invalid max-age",
+			header:  "max-age=bad, NO-STORE",
+			wantTTL: 0,
+			wantOK:  true,
+		},
+		{
+			name:    "max int64 seconds clamped without overflow",
+			header:  "public, max-age=9223372036854775807",
+			wantTTL: maxJWKSCacheTTL,
+			wantOK:  true,
+		},
+		{
+			name:    "seconds overflowing time.Duration clamped without wrap",
+			header:  "max-age=9223372037",
+			wantTTL: maxJWKSCacheTTL,
+			wantOK:  true,
+		},
+		{
+			name:    "exact max TTL boundary",
+			header:  "max-age=86400",
+			wantTTL: maxJWKSCacheTTL,
+			wantOK:  true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			gotTTL, gotOK := parseCacheControlMaxAge(tc.header)
+			if gotOK != tc.wantOK || gotTTL != tc.wantTTL {
+				t.Fatalf("parseCacheControlMaxAge(%q) = (%v, %v), want (%v, %v)",
+					tc.header, gotTTL, gotOK, tc.wantTTL, tc.wantOK)
+			}
+		})
 	}
 }

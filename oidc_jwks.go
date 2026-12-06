@@ -59,6 +59,10 @@ func (v *JWKSVerifier) lookupKey(ctx context.Context, kid string) (jwkPublicKey,
 		}
 	}
 
+	if err := ctx.Err(); err != nil {
+		return jwkPublicKey{}, fmt.Errorf("%w: %w", ErrOIDCJWKSFetch, err)
+	}
+
 	v.refreshMu.Lock()
 	defer v.refreshMu.Unlock()
 
@@ -75,7 +79,14 @@ func (v *JWKSVerifier) lookupKey(ctx context.Context, kid string) (jwkPublicKey,
 		}
 	}
 
-	fetchedKeys, ttl, err := v.fetchJWKS(ctx)
+	if err := ctx.Err(); err != nil {
+		return jwkPublicKey{}, fmt.Errorf("%w: %w", ErrOIDCJWKSFetch, err)
+	}
+
+	// Detach from caller cancellation so a disconnecting client cannot abort
+	// an in-flight key-rotation refresh and poison the cooldown window; the
+	// fetch remains bounded by v.client.Timeout and refreshCooldown.
+	fetchedKeys, ttl, err := v.fetchJWKS(context.WithoutCancel(ctx))
 	v.mu.Lock()
 	if v.keys != nil || err == nil {
 		v.lastFetch = now
@@ -206,22 +217,28 @@ func parseJWKEntry(entry jwkEntry) (jwkPublicKey, bool) {
 }
 
 func parseCacheControlMaxAge(header string) (time.Duration, bool) {
+	const maxTTLSeconds = int64(maxJWKSCacheTTL / time.Second)
+	var (
+		ttl       time.Duration
+		hasMaxAge bool
+	)
 	for _, part := range strings.Split(header, ",") {
 		directive := strings.ToLower(strings.TrimSpace(part))
 		if directive == "no-store" || directive == "no-cache" {
 			return 0, true
 		}
-		if raw, ok := strings.CutPrefix(directive, "max-age="); ok {
+		if raw, ok := strings.CutPrefix(directive, "max-age="); ok && !hasMaxAge {
 			secs, err := strconv.ParseInt(strings.Trim(raw, `"`), 10, 64)
 			if err != nil || secs < 0 {
-				return 0, false
+				continue
 			}
-			d := time.Duration(secs) * time.Second
-			if d > maxJWKSCacheTTL {
-				d = maxJWKSCacheTTL
+			if secs >= maxTTLSeconds {
+				ttl = maxJWKSCacheTTL
+			} else {
+				ttl = time.Duration(secs) * time.Second
 			}
-			return d, true
+			hasMaxAge = true
 		}
 	}
-	return 0, false
+	return ttl, hasMaxAge
 }
