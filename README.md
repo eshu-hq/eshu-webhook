@@ -35,8 +35,9 @@ because it'd have nowhere to hand deliveries.
 
 ## Getting it running
 
-Set at least one provider secret or freshness token, plus the intake
-URL and token together (full list in the configuration doc), then:
+Set at least one provider secret, freshness token, or GCP Pub/Sub OIDC
+pair (`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` + `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`),
+plus the intake URL and token together (full list in the configuration doc), then:
 
 ```bash
 go run ./cmd/webhook
@@ -72,6 +73,27 @@ satellite emits one wire version of it.
 - This pair is a read of the wire contract and git history, not an end to end
   run against every build in the range. The deployed proof is tracked on
   eshu-hq/eshu#8876.
+
+## GCP Pub/Sub push OIDC and capability tier
+
+Native GCP Pub/Sub push subscriptions can authenticate directly with a
+Google-signed OIDC ID token (`Authorization: Bearer <jwt>`) when both
+`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` and `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`
+are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
+[configuration](docs/reference/configuration.md)).
+
+- **Capability tier (`partial` / offline-proven)**: RS256/ES256 signature
+  verification against JWKS, key caching and rotation handling, issuer
+  (`accounts.google.com` and `https://accounts.google.com`), exact audience,
+  expiry (`exp`/`nbf`), `email_verified=true` plus allowlisted service account
+  match, dual-auth coexistence with `ESHU_GCP_FRESHNESS_TOKEN`, and
+  non-leakage telemetry are proven offline in `go test -race ./...` using a
+  local JWKS test server and recorded `testdata/gcp/` fixtures.
+- **Live gap (`fixture_only` for live GCP Pub/Sub)**: live delivery from
+  Google Cloud Pub/Sub against `https://www.googleapis.com/oauth2/v3/certs`
+  on a deployed stack is not proven here (the route was not routed on QA
+  under `eshu-hq/eshu#8876`). Promoting to `implemented` requires an
+  operator-run live GCP Pub/Sub push delivery proof.
 
 ## Documentation
 

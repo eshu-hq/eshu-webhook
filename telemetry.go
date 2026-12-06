@@ -17,18 +17,20 @@ import (
 // eshu_webhook_ namespace so its series never collide with the intake host's
 // eshu_dp_webhook_* series, which describe a different hop.
 const (
-	metricRequestsTotal    = "eshu_webhook_requests_total"
-	metricRequestDuration  = "eshu_webhook_request_duration_seconds"
-	metricsContentType     = "text/plain; version=0.0.4; charset=utf-8"
-	requestsTotalHelp      = "Provider webhook requests handled, by provider, outcome, and machine reason."
-	requestDurationHelp    = "Provider webhook request handling time in seconds, by provider."
-	outcomeAccepted        = "accepted"
-	outcomeIgnored         = "ignored"
-	outcomeRejected        = "rejected"
-	outcomeFailed          = "failed"
-	reasonAccepted         = "accepted"
-	reasonBadSignature     = "bad_signature"
-	reasonBadToken         = "bad_token"
+	metricRequestsTotal   = "eshu_webhook_requests_total"
+	metricRequestDuration = "eshu_webhook_request_duration_seconds"
+	metricsContentType    = "text/plain; version=0.0.4; charset=utf-8"
+	requestsTotalHelp     = "Provider webhook requests handled, by provider, outcome, and machine reason."
+	requestDurationHelp   = "Provider webhook request handling time in seconds, by provider."
+	outcomeAccepted       = "accepted"
+	outcomeIgnored        = "ignored"
+	outcomeRejected       = "rejected"
+	outcomeFailed         = "failed"
+	reasonAccepted        = "accepted"
+	reasonBadSignature    = "bad_signature"
+	reasonBadToken        = "bad_token"
+	// #nosec G101 -- closed Prometheus metric reason label value, not a credential
+	reasonBadOIDCToken     = "bad_oidc_token"
 	reasonOversizedBody    = "oversized_body"
 	reasonUnreadableBody   = "unreadable_body"
 	reasonMethodNotAllowed = "method_not_allowed"
@@ -37,6 +39,9 @@ const (
 	reasonIntakeFailed     = "intake_failed"
 	reasonPanic            = "panic"
 	reasonOther            = "other"
+	authPathSharedToken    = "shared_token"
+	authPathOIDC           = "oidc"
+	authPathNone           = "none"
 )
 
 // durationBuckets are the upper bounds, in seconds, of the request duration

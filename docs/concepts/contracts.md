@@ -47,9 +47,15 @@ facts, and anything the code doesn't map is turned away:
 - AWS: EventBridge freshness deliveries, checked with a
   Bearer [REDACTED]
 - GCP: Pub/Sub push messages for Cloud Asset Inventory
-  changes, checked with a Bearer [REDACTED] The
-  first-subscription welcome message is answered locally
-  (`202`, reason `welcome_message`) and isn't sent to core.
+  changes, checked with either a shared token (`Authorization:
+  Bearer` or `X-Eshu-GCP-Freshness-Token`) or a Google-signed
+  Pub/Sub push OIDC ID token (`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE`
+  + `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`). The first-subscription
+  welcome message is answered locally (`202`, reason
+  `welcome_message`) and isn't sent to core. OIDC verification is
+  currently proven offline against a local JWKS test server and
+  recorded `testdata/gcp/` fixtures (`partial` / `fixture_only`
+  for live GCP Pub/Sub; live deployed proof remains unrun).
 
 The intake routes, per `intake.go`, are
 `/api/v1/webhook/intake/repository`,

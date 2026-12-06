@@ -55,10 +55,11 @@ const maxLoggedDeliveryID = 200
 // neither.
 type requestRecorder struct {
 	http.ResponseWriter
-	status  int
-	reason  string
-	ignored bool
-	body    []byte
+	status   int
+	reason   string
+	authPath string
+	ignored  bool
+	body     []byte
 }
 
 func (r *requestRecorder) WriteHeader(status int) {
@@ -80,6 +81,14 @@ func (r *requestRecorder) Write(p []byte) (int, error) {
 func setReason(w http.ResponseWriter, reason string) {
 	if rec, ok := w.(*requestRecorder); ok {
 		rec.reason = reason
+	}
+}
+
+// setAuthPath records the bounded authentication path ("shared_token", "oidc",
+// or "none") on instrumented requests.
+func setAuthPath(w http.ResponseWriter, authPath string) {
+	if rec, ok := w.(*requestRecorder); ok {
+		rec.authPath = authPath
 	}
 }
 
@@ -125,7 +134,7 @@ func (s *Server) instrument(provider string, next http.HandlerFunc) http.Handler
 			}
 			elapsed := time.Since(start)
 			s.metrics.observe(provider, outcome, reason, elapsed)
-			s.logRequest(r, provider, status, outcome, reason, rec.body, elapsed)
+			s.logRequest(r, provider, status, outcome, reason, rec.authPath, rec.body, elapsed)
 			if panicked != nil {
 				panic(panicked)
 			}
@@ -177,9 +186,9 @@ func classify(provider string, status int, explicit string) (outcome, reason str
 }
 
 // logRequest writes the per-request record: route, provider, status, outcome,
-// machine reason, delivery id, and duration. It carries no body, header
-// value other than the delivery id, or credential.
-func (s *Server) logRequest(r *http.Request, provider string, status int, outcome, reason string, body []byte, elapsed time.Duration) {
+// machine reason, delivery id, duration, and (when set) closed auth_path. It
+// carries no body, header value other than the delivery id, or credential.
+func (s *Server) logRequest(r *http.Request, provider string, status int, outcome, reason, authPath string, body []byte, elapsed time.Duration) {
 	level := slog.LevelInfo
 	switch outcome {
 	case outcomeRejected:
@@ -187,7 +196,7 @@ func (s *Server) logRequest(r *http.Request, provider string, status int, outcom
 	case outcomeFailed:
 		level = slog.LevelError
 	}
-	s.logger.LogAttrs(r.Context(), level, "webhook request",
+	attrs := []slog.Attr{
 		slog.String("route", r.URL.Path),
 		slog.String("provider", provider),
 		slog.String("method", r.Method),
@@ -196,7 +205,11 @@ func (s *Server) logRequest(r *http.Request, provider string, status int, outcom
 		slog.String("reason", reason),
 		slog.String("delivery_id", loggedDeliveryID(provider, r, body)),
 		slog.Float64("duration_ms", float64(elapsed)/float64(time.Millisecond)),
-	)
+	}
+	if authPath != "" {
+		attrs = append(attrs, slog.String("auth_path", authPath))
+	}
+	s.logger.LogAttrs(r.Context(), level, "webhook request", attrs...)
 }
 
 // loggedDeliveryID returns the provider delivery id, or the content-hash

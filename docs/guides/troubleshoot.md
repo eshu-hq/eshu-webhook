@@ -10,6 +10,12 @@ If `/readyz` is fine, read the `reason` field in the logs:
 - `bad_signature` or `bad_token`: the secret here and the
   secret at the provider disagree. Check which one changed
   last.
+- `bad_oidc_token`: GCP Pub/Sub push OIDC verification failed.
+  Confirm `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` matches the
+  subscription's `--push-auth-token-audience` exactly,
+  `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA` matches the push service
+  account email, the token is not expired, and the pod can reach
+  `https://www.googleapis.com/oauth2/v3/certs` over HTTPS.
 - `oversized_body`: raise `ESHU_WEBHOOK_MAX_BODY_BYTES`, or
   find out why deliveries grew.
 - `unsupported_event`: the provider sent an event we don't

@@ -53,3 +53,28 @@ func TestRunFailsClosedOnBadListenAddr(t *testing.T) {
 		t.Fatalf("run error = %v, want an address error", err)
 	}
 }
+
+func TestRunAllowsGCPFreshnessOIDCOnlyConfig(t *testing.T) {
+	err := run(func(key string) string {
+		switch key {
+		case "ESHU_GCP_FRESHNESS_OIDC_AUDIENCE":
+			return "https://eshu.example.test/webhook/gcp-freshness"
+		case "ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA":
+			return "push-invoker@example-project.iam.gserviceaccount.com"
+		case "ESHU_WEBHOOK_INTAKE_URL":
+			return "http://127.0.0.1:1"
+		case "ESHU_WEBHOOK_INTAKE_TOKEN":
+			return "tok"
+		case "ESHU_WEBHOOK_LISTEN_ADDR":
+			return "http://bad url"
+		}
+		return ""
+	})
+	if err == nil {
+		t.Fatal("run(OIDC only, bad listen addr) = nil, want listen error")
+	}
+	if !strings.Contains(err.Error(), "bad") && !strings.Contains(err.Error(), "address") &&
+		!strings.Contains(err.Error(), "listen") && !strings.Contains(err.Error(), "unknown") {
+		t.Fatalf("run error = %v, want a listen error (proving config + NewServer succeeded)", err)
+	}
+}

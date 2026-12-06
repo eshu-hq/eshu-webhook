@@ -19,10 +19,11 @@ import (
 // local liveness. Every provider route verifies, normalizes, and submits
 // through the core intake API; nothing is stored locally.
 type Server struct {
-	cfg     Config
-	submit  *IntakeClient
-	logger  *slog.Logger
-	metrics *metrics
+	cfg          Config
+	submit       *IntakeClient
+	logger       *slog.Logger
+	metrics      *metrics
+	oidcVerifier GCPPushOIDCVerifier
 }
 
 // NewServer builds the satellite server. The intake uplink is always
@@ -34,7 +35,31 @@ func NewServer(cfg Config, client *http.Client) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{cfg: cfg, submit: submit, logger: discardLogger(), metrics: newMetrics()}, nil
+	var oidcVerifier GCPPushOIDCVerifier
+	if cfg.gcpOIDCConfigured() {
+		verifier, err := NewGoogleOIDCVerifier()
+		if err != nil {
+			return nil, err
+		}
+		oidcVerifier = verifier
+	}
+	return &Server{
+		cfg:          cfg,
+		submit:       submit,
+		logger:       discardLogger(),
+		metrics:      newMetrics(),
+		oidcVerifier: oidcVerifier,
+	}, nil
+}
+
+// WithGCPPushOIDCVerifier overrides the Pub/Sub push OIDC token verifier
+// and returns the server. Call it before serving starts: it writes a field
+// without synchronization and is not safe while requests are in flight.
+func (s *Server) WithGCPPushOIDCVerifier(verifier GCPPushOIDCVerifier) *Server {
+	if verifier != nil {
+		s.oidcVerifier = verifier
+	}
+	return s
 }
 
 // NewServerWithClient is NewServer with an explicit transport, used by
@@ -252,7 +277,10 @@ func (s *Server) handleGCPFreshness(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := VerifyStaticToken(s.cfg.GCPFreshnessToken, bearerToken(r.Header.Get("Authorization"))); err != nil {
+	authPath, rejectReason, err := s.authenticateGCPFreshness(r)
+	setAuthPath(w, authPath)
+	if err != nil {
+		setReason(w, rejectReason)
 		writeError(w, http.StatusUnauthorized, "invalid gcp freshness token")
 		return
 	}
@@ -266,6 +294,33 @@ func (s *Server) handleGCPFreshness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.submitRequest(w, r, IntakeRoutes["gcp"], req)
+}
+
+func (s *Server) authenticateGCPFreshness(r *http.Request) (authPath, rejectReason string, err error) {
+	bearer := bearerToken(r.Header.Get("Authorization"))
+	if s.cfg.GCPFreshnessToken != "" {
+		if VerifyStaticToken(s.cfg.GCPFreshnessToken, bearer) == nil ||
+			VerifyStaticToken(s.cfg.GCPFreshnessToken, r.Header.Get("X-Eshu-GCP-Freshness-Token")) == nil {
+			return authPathSharedToken, "", nil
+		}
+	}
+	if s.cfg.gcpOIDCConfigured() {
+		err := verifyGCPPushOIDC(
+			r.Context(),
+			bearer,
+			s.oidcVerifier,
+			s.cfg.GCPFreshnessOIDCAudience,
+			s.cfg.GCPFreshnessOIDCAllowedSA,
+		)
+		if err == nil {
+			return authPathOIDC, "", nil
+		}
+		if s.cfg.GCPFreshnessToken != "" && strings.Count(bearer, ".") != 2 {
+			return authPathNone, reasonBadToken, err
+		}
+		return authPathNone, reasonBadOIDCToken, err
+	}
+	return authPathNone, reasonBadToken, errors.New("invalid gcp freshness token")
 }
 
 // readPostBody enforces the POST-only, 1 MiB-bounded read every provider
@@ -350,11 +405,11 @@ func deliveryID(header string, body []byte) string {
 }
 
 func bearerToken(header string) string {
-	const prefix = "Bearer "
-	if !strings.HasPrefix(header, prefix) {
+	fields := strings.Fields(strings.TrimSpace(header))
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
 		return ""
 	}
-	return strings.TrimSpace(strings.TrimPrefix(header, prefix))
+	return fields[1]
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
