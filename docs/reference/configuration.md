@@ -3,11 +3,12 @@
 Everything comes from the environment. There are no flags and no
 config file, and `config.go` is where every name below is read.
 
-Two rules before the table: at least one provider secret or
-freshness token is required, and the intake URL and token must be
-set together. Break either rule and the process won't start, which
-is what you want. A running copy that can't hand work to core would
-just swallow deliveries.
+Two rules before the table: at least one provider secret, freshness
+token, or complete GCP Pub/Sub OIDC pair
+(`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` + `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`)
+is required, and the intake URL and token must be set together. Break
+either rule and the process won't start, which is what you want. A
+running copy that can't hand work to core would just swallow deliveries.
 
 ## Secrets and tokens
 
@@ -19,21 +20,63 @@ just swallow deliveries.
 | `ESHU_WEBHOOK_PAGERDUTY_SECRET` | PagerDuty `X-PagerDuty-Signature` (`v1=` HMAC SHA-256) |
 | `ESHU_WEBHOOK_JIRA_SECRET` | Jira `X-Hub-Signature` (HMAC SHA-256) |
 | `ESHU_AWS_FRESHNESS_TOKEN` | Bearer token on AWS EventBridge deliveries |
-| `ESHU_GCP_FRESHNESS_TOKEN` | Bearer token on GCP Pub/Sub pushes |
+| `ESHU_GCP_FRESHNESS_TOKEN` | Shared token on GCP Pub/Sub pushes (`Authorization: Bearer` or `X-Eshu-GCP-Freshness-Token`) |
 | `ESHU_WEBHOOK_INTAKE_TOKEN` | Bearer token we send to core |
 
 HMAC is a keyed hash: a short code computed from the body and a
 shared secret. Matching codes prove the sender knew the secret.
-GitLab, AWS, and GCP compare shared tokens instead. Every comparison
-uses a timing-safe compare in `signature.go`, and GitHub's legacy
-SHA-1 signature header isn't accepted. If you're rotating a secret,
+GitLab, AWS, and GCP's shared-token path compare static tokens instead.
+Every comparison uses a timing-safe compare in `signature.go`, and GitHub's
+legacy SHA-1 signature header isn't accepted. If you're rotating a secret,
 rotate it at the provider and here together. We don't carry old and
 new side by side.
 
 Treat these like any other production secret: inject them from your
 secret store at runtime, don't bake them into an image, and don't
-log them. The service itself never logs a body, secret, token, or
+log them. The service itself never logs a body, secret, token, claim, or
 signature.
+
+## GCP Pub/Sub push OIDC
+
+For native Google Cloud Pub/Sub push subscriptions, you can authenticate
+requests using Google-signed OIDC ID tokens (`Authorization: Bearer <jwt>`)
+without managing a shared secret. Both variables must be set together;
+setting only one fails closed at startup.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` | unset | Expected `aud` claim (matches `--push-auth-token-audience`) |
+| `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA` | unset | Allowlisted push service-account email (`email_verified=true` required) |
+
+When enabled, `oidc.go` / `oidc_jwks.go` fetches and caches Google's
+published JWKS (`https://www.googleapis.com/oauth2/v3/certs`) using Go's
+standard library only, and fails closed unless:
+
+1. The JWT uses `RS256` or `ES256`, carries a known `kid`, and verifies cryptographically against the cached JWKS.
+2. `iss` is `accounts.google.com` or `https://accounts.google.com`.
+3. `aud` matches `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` exactly.
+4. `exp` is present and in the future (`nbf`, if present, is not in the future).
+5. `email_verified` is boolean `true` and `email` matches `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA` (case-insensitive).
+
+If both `ESHU_GCP_FRESHNESS_TOKEN` and the OIDC pair are set, either path
+independently authenticates a request: the constant-time shared-token check
+runs first (avoiding JWKS lookups on shared-token deliveries), and OIDC runs
+only when the shared token does not match. If neither is configured, GCP
+deliveries fail closed with `401`.
+
+### Capability tier
+
+- **Current tier (`partial` / offline-proven; `fixture_only` for live GCP Pub/Sub)**:
+  OIDC startup config rules, RS256/ES256 verification against JWKS, key caching
+  and rotation cooldowns, issuer/audience/expiry/service-account checks, dual-auth
+  coexistence with `ESHU_GCP_FRESHNESS_TOKEN`, and bounded closed telemetry
+  (`auth_path` logs + `bad_oidc_token` reason) are proven offline under
+  `go test -race ./...` with an in-process JWKS test server and recorded
+  `testdata/gcp/` fixtures.
+- **What is not yet proven**: live Pub/Sub push delivery from GCP against
+  `https://www.googleapis.com/oauth2/v3/certs` on a deployed environment (never
+  routed on QA under `eshu-hq/eshu#8876`). Reaching `implemented` requires an
+  operator-run live GCP Pub/Sub push delivery proof.
 
 ## Where things listen and where they go
 

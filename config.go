@@ -23,8 +23,10 @@ type Config struct {
 	PagerDutySecret string
 	JiraSecret      string
 
-	AWSFreshnessToken string
-	GCPFreshnessToken string
+	AWSFreshnessToken         string
+	GCPFreshnessToken         string
+	GCPFreshnessOIDCAudience  string
+	GCPFreshnessOIDCAllowedSA string
 
 	GitHubPath    string
 	GitLabPath    string
@@ -68,8 +70,10 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		PagerDutySecret: strings.TrimSpace(getenv("ESHU_WEBHOOK_PAGERDUTY_SECRET")),
 		JiraSecret:      strings.TrimSpace(getenv("ESHU_WEBHOOK_JIRA_SECRET")),
 
-		AWSFreshnessToken: strings.TrimSpace(getenv("ESHU_AWS_FRESHNESS_TOKEN")),
-		GCPFreshnessToken: strings.TrimSpace(getenv("ESHU_GCP_FRESHNESS_TOKEN")),
+		AWSFreshnessToken:         strings.TrimSpace(getenv("ESHU_AWS_FRESHNESS_TOKEN")),
+		GCPFreshnessToken:         strings.TrimSpace(getenv("ESHU_GCP_FRESHNESS_TOKEN")),
+		GCPFreshnessOIDCAudience:  strings.TrimSpace(getenv("ESHU_GCP_FRESHNESS_OIDC_AUDIENCE")),
+		GCPFreshnessOIDCAllowedSA: strings.TrimSpace(getenv("ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA")),
 
 		GitHubPath:    firstNonEmpty(strings.TrimSpace(getenv("ESHU_WEBHOOK_GITHUB_PATH")), "/webhooks/github"),
 		GitLabPath:    firstNonEmpty(strings.TrimSpace(getenv("ESHU_WEBHOOK_GITLAB_PATH")), "/webhooks/gitlab"),
@@ -90,15 +94,23 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 
 		ListenAddr: firstNonEmpty(strings.TrimSpace(getenv("ESHU_WEBHOOK_LISTEN_ADDR")), ":8080"),
 	}
+	if (cfg.GCPFreshnessOIDCAudience != "") != (cfg.GCPFreshnessOIDCAllowedSA != "") {
+		return Config{}, fmt.Errorf("GCP freshness OIDC audience and allowed service account must both be set together")
+	}
 	if cfg.GitHubSecret == "" && cfg.GitLabToken == "" && cfg.BitbucketSecret == "" &&
 		cfg.PagerDutySecret == "" && cfg.JiraSecret == "" && cfg.AWSFreshnessToken == "" &&
-		cfg.GCPFreshnessToken == "" {
-		return Config{}, fmt.Errorf("at least one webhook provider secret or freshness token is required")
+		cfg.GCPFreshnessToken == "" && !cfg.gcpOIDCConfigured() {
+		return Config{}, fmt.Errorf("at least one webhook provider secret, freshness token, or GCP OIDC config is required")
 	}
 	if (cfg.IntakeURL == "") != (cfg.IntakeToken == "") {
 		return Config{}, fmt.Errorf("webhook intake URL and token must be set together")
 	}
 	return cfg, nil
+}
+
+func (c Config) gcpOIDCConfigured() bool {
+	return strings.TrimSpace(c.GCPFreshnessOIDCAudience) != "" &&
+		strings.TrimSpace(c.GCPFreshnessOIDCAllowedSA) != ""
 }
 
 func int64FromEnv(getenv func(string) string, name string, fallback int64) (int64, error) {

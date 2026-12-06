@@ -37,8 +37,10 @@ Metrics come out as Prometheus text `0.0.4`:
 
 Logs are one JSON record per provider request on stderr, with
 `route`, `provider`, `method`, `status`, `outcome`, `reason`,
-`delivery_id`, and `duration_ms`. Log lines never carry the
-body, a secret, a token, or a signature.
+`delivery_id`, `duration_ms`, and (for authenticated/attempted GCP
+requests) the bounded `auth_path` (`shared_token`, `oidc`, or
+`none`). Log lines never carry the body, a secret, a token, an
+OIDC claim, or a signature.
 
 The diagrams for this flow live in
 [diagrams](../diagrams/README.md). When delivery reasons point

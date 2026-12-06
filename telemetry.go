@@ -29,6 +29,7 @@ const (
 	reasonAccepted         = "accepted"
 	reasonBadSignature     = "bad_signature"
 	reasonBadToken         = "bad_token"
+	reasonBadOIDCToken     = "bad_oidc_token"
 	reasonOversizedBody    = "oversized_body"
 	reasonUnreadableBody   = "unreadable_body"
 	reasonMethodNotAllowed = "method_not_allowed"
@@ -37,6 +38,9 @@ const (
 	reasonIntakeFailed     = "intake_failed"
 	reasonPanic            = "panic"
 	reasonOther            = "other"
+	authPathSharedToken    = "shared_token"
+	authPathOIDC           = "oidc"
+	authPathNone           = "none"
 )
 
 // durationBuckets are the upper bounds, in seconds, of the request duration

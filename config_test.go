@@ -102,3 +102,76 @@ func TestNewServerRequiresUplink(t *testing.T) {
 		t.Fatal("NewServer(bad URL) = nil, want error")
 	}
 }
+
+func TestLoadConfigAllowsGCPFreshnessOIDCOnly(t *testing.T) {
+	t.Parallel()
+
+	const (
+		wantAudience  = "https://eshu.example.test/webhook/gcp-freshness"
+		wantAllowedSA = "push-invoker@example-project.iam.gserviceaccount.com"
+	)
+	cfg, err := LoadConfig(envOf(map[string]string{
+		"ESHU_GCP_FRESHNESS_OIDC_AUDIENCE":   " " + wantAudience + " ",
+		"ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA": " " + wantAllowedSA + " ",
+		"ESHU_WEBHOOK_INTAKE_URL":            "https://core:8443",
+		"ESHU_WEBHOOK_INTAKE_TOKEN":          "tok",
+	}))
+	if err != nil {
+		t.Fatalf("LoadConfig(OIDC only) error = %v, want nil", err)
+	}
+	if cfg.GCPFreshnessOIDCAudience != wantAudience {
+		t.Fatalf("GCPFreshnessOIDCAudience = %q, want %q", cfg.GCPFreshnessOIDCAudience, wantAudience)
+	}
+	if cfg.GCPFreshnessOIDCAllowedSA != wantAllowedSA {
+		t.Fatalf("GCPFreshnessOIDCAllowedSA = %q, want %q", cfg.GCPFreshnessOIDCAllowedSA, wantAllowedSA)
+	}
+	if cfg.GCPPath != "/webhook/gcp-freshness" {
+		t.Fatalf("GCPPath = %q, want /webhook/gcp-freshness", cfg.GCPPath)
+	}
+}
+
+func TestLoadConfigRejectsPartialGCPFreshnessOIDCConfig(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		env  map[string]string
+	}{
+		{
+			name: "audience without allowed service account",
+			env: map[string]string{
+				"ESHU_WEBHOOK_GITHUB_SECRET":       "s",
+				"ESHU_GCP_FRESHNESS_OIDC_AUDIENCE": "https://eshu.example.test/webhook/gcp-freshness",
+				"ESHU_WEBHOOK_INTAKE_URL":          "https://core:8443",
+				"ESHU_WEBHOOK_INTAKE_TOKEN":        "tok",
+			},
+		},
+		{
+			name: "allowed service account without audience",
+			env: map[string]string{
+				"ESHU_WEBHOOK_GITHUB_SECRET":         "s",
+				"ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA": "push-invoker@example-project.iam.gserviceaccount.com",
+				"ESHU_WEBHOOK_INTAKE_URL":            "https://core:8443",
+				"ESHU_WEBHOOK_INTAKE_TOKEN":          "tok",
+			},
+		},
+		{
+			name: "whitespace allowed service account",
+			env: map[string]string{
+				"ESHU_WEBHOOK_GITHUB_SECRET":         "s",
+				"ESHU_GCP_FRESHNESS_OIDC_AUDIENCE":   "https://eshu.example.test/webhook/gcp-freshness",
+				"ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA": "   ",
+				"ESHU_WEBHOOK_INTAKE_URL":            "https://core:8443",
+				"ESHU_WEBHOOK_INTAKE_TOKEN":          "tok",
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := LoadConfig(envOf(tc.env)); err == nil {
+				t.Fatalf("LoadConfig(%s) = nil, want error", tc.name)
+			}
+		})
+	}
+}

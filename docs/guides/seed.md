@@ -9,9 +9,11 @@ route and variable.
 
 The short version:
 
-1. Set the provider's secret or freshness token here (for
-   example `ESHU_WEBHOOK_GITHUB_SECRET`). Providers you don't
-   configure stay off.
+1. Set the provider's secret, freshness token, or GCP OIDC pair
+   (`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` and
+   `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`) here (for example
+   `ESHU_WEBHOOK_GITHUB_SECRET`). Providers you don't configure
+   stay off.
 2. In the provider, create a webhook pointing at this
    service's matching path (for example `/webhooks/github`)
    with the same secret, so signatures line up.

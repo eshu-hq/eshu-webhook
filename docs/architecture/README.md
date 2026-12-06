@@ -21,8 +21,9 @@ diagram for quick reading.
 - One HTTP listener (default `:8080`) serving provider
   paths, `/healthz`, `/readyz`, and `/metrics`.
 - Environment-only configuration (`config.go`); signature
-  and token checks in `signature.go`; intake posts in
-  `intake.go`.
+  and token checks in `signature.go`; GCP Pub/Sub OIDC and
+  JWKS verification in `oidc.go` / `oidc_jwks.go`; intake posts
+  in `intake.go`.
 - Standard library only, Go `1.26.11` pinned in `go.mod`
   (module `github.com/eshu-hq/eshu-webhook`).
 - No storage of any kind. See
