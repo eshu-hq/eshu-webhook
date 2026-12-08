@@ -17,7 +17,7 @@ import (
 func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 	t.Parallel()
 
-	t.Run("guardduty accepted submits deterministic core-valid trigger and records telemetry", func(t *testing.T) {
+	t.Run("guardduty accepted submits deterministic mirror-valid trigger and records telemetry", func(t *testing.T) {
 		t.Parallel()
 		o := newObserved(t, nil)
 		send := func() {
@@ -38,7 +38,7 @@ func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 			t.Fatalf("repeated delivery produced non-deterministic wire JSON:\nfirst:  %s\nsecond: %s",
 				o.core.submitted[0].body, o.core.submitted[1].body)
 		}
-		got := assertCoreAWSIntakeContract(t, o.core.submitted[0].body)
+		got := assertMirroredAWSIntakeShape(t, o.core.submitted[0].body)
 		if got.EventID != "gd-evt-ec2-1" || got.Kind != "config_change" || got.AccountID != "123456789012" || got.Region != "us-east-1" {
 			t.Fatalf("identity = %+v", got)
 		}
@@ -53,7 +53,7 @@ func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 		o.wantSeries(`eshu_webhook_requests_total{provider="aws",outcome="accepted",reason="accepted"} 2`)
 	})
 
-	t.Run("securityhub accepted submits deterministic core-valid trigger and records telemetry", func(t *testing.T) {
+	t.Run("securityhub accepted submits deterministic mirror-valid trigger and records telemetry", func(t *testing.T) {
 		t.Parallel()
 		o := newObserved(t, nil)
 		send := func() {
@@ -74,7 +74,7 @@ func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 			t.Fatalf("repeated delivery produced non-deterministic wire JSON:\nfirst:  %s\nsecond: %s",
 				o.core.submitted[0].body, o.core.submitted[1].body)
 		}
-		got := assertCoreAWSIntakeContract(t, o.core.submitted[0].body)
+		got := assertMirroredAWSIntakeShape(t, o.core.submitted[0].body)
 		if got.EventID != "sh-evt-cspm-1" || got.Kind != "config_change" || got.AccountID != "123456789012" || got.Region != "us-west-2" {
 			t.Fatalf("identity = %+v", got)
 		}
@@ -128,12 +128,14 @@ func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 	}
 }
 
-// assertCoreAWSIntakeContract mirrors core's POST /api/v1/webhook/intake/aws
-// validation rules (eshu/go/internal/coordinator/aws/freshness/types.go):
+// assertMirroredAWSIntakeShape checks the submitted wire JSON against a local
+// mirror of Eshu core's POST /api/v1/webhook/intake/aws validation rules
+// verified at eshu-hq/eshu@0743c9e7a5 (go/internal/coordinator/aws/freshness/types.go,
+// servicekinds.go, and go/internal/webhook/intake/api.go ignoring unknown fields):
 // body <= 1 MiB, api_version == v1, kind in {config_change, cloudtrail_api},
-// 12-digit ASCII account_id, non-wildcard region, core-recognized service_kind,
+// 12-digit ASCII account_id, non-wildcard region, guardduty/securityhub service_kind,
 // non-empty event_id, and non-zero RFC3339 observed_at.
-func assertCoreAWSIntakeContract(t *testing.T, body []byte) AWSIntakeRequest {
+func assertMirroredAWSIntakeShape(t *testing.T, body []byte) AWSIntakeRequest {
 	t.Helper()
 	if int64(len(body)) > DefaultMaxBodyBytes {
 		t.Fatalf("intake body length = %d, exceeds core 1 MiB limit %d", len(body), DefaultMaxBodyBytes)
