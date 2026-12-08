@@ -35,6 +35,11 @@ var IntakeRoutes = map[string]string{
 // megabytes through one field past the body cap in many small keys.
 const WireFieldLimit = 4096
 
+// WireSliceLimit bounds slice-valued intake fields (such as AWS finding_ids
+// and resource_ids) so a single batched delivery cannot push the serialized
+// intake body near core's 1 MiB request cap.
+const WireSliceLimit = 100
+
 // intakeRequestTimeout bounds one core intake submission. A slow core must
 // surface as a 5xx to the provider (which redelivers), never as an
 // unbounded handler block.
@@ -118,15 +123,17 @@ type IncidentIntakeRequest struct {
 
 // AWSIntakeRequest is the v1 wire form of one normalized AWS freshness trigger.
 type AWSIntakeRequest struct {
-	APIVersion   string `json:"api_version"`
-	EventID      string `json:"event_id"`
-	Kind         string `json:"kind"`
-	AccountID    string `json:"account_id"`
-	Region       string `json:"region"`
-	ServiceKind  string `json:"service_kind"`
-	ResourceType string `json:"resource_type"`
-	ResourceID   string `json:"resource_id"`
-	ObservedAt   string `json:"observed_at"`
+	APIVersion   string   `json:"api_version"`
+	EventID      string   `json:"event_id"`
+	Kind         string   `json:"kind"`
+	AccountID    string   `json:"account_id"`
+	Region       string   `json:"region"`
+	ServiceKind  string   `json:"service_kind"`
+	ResourceType string   `json:"resource_type"`
+	ResourceID   string   `json:"resource_id"`
+	ObservedAt   string   `json:"observed_at"`
+	FindingIDs   []string `json:"finding_ids,omitempty"`
+	ResourceIDs  []string `json:"resource_ids,omitempty"`
 }
 
 // GCPIntakeRequest is the v1 wire form of one normalized GCP freshness trigger.

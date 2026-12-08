@@ -45,7 +45,21 @@ facts, and anything the code doesn't map is turned away:
   incident intake. Each needs its configured scope id (see
   [configuration](../reference/configuration.md)).
 - AWS: EventBridge freshness deliveries, checked with a
-  Bearer [REDACTED]
+  Bearer [REDACTED] Generic EventBridge events keep their
+  `source` as `service_kind` and extract `detail.resourceId`
+  (falling back to `resources[0]`). GuardDuty
+  (`source: "aws.guardduty"`, `detail-type: "GuardDuty Finding"`)
+  and Security Hub (`source: "aws.securityhub"`,
+  `detail-type: "Security Hub Findings - Imported"`) deliveries
+  require a 12-digit ASCII `account` and non-wildcard `region`,
+  and are normalized to `kind: "config_change"` with
+  `service_kind: "guardduty"` / `"securityhub"` plus bounded
+  `finding_ids` and affected `resource_ids` (at most 100 unique
+  entries per slice, 4096 bytes per entry; exceeding bounds
+  returns `422`) and primary `resource_id` / `resource_type` for
+  scoped re-collection. Raw finding titles, descriptions, and
+  action blobs are dropped. See [provider setup](../guides/seed.md)
+  for EventBridge rule patterns.
 - GCP: Pub/Sub push messages for Cloud Asset Inventory
   changes, checked with either a shared token (`Authorization:
   Bearer` or `X-Eshu-GCP-Freshness-Token`) or a Google-signed

@@ -26,3 +26,35 @@ PagerDuty and Jira also need their scope ids
 filed at the incident intake. Rotating a secret? Rotate it
 at the provider and here together; we don't carry old and new
 side by side.
+
+## AWS EventBridge rules (GuardDuty and Security Hub)
+
+Point an EventBridge API Destination at `/webhooks/aws/eventbridge`
+(or `ESHU_AWS_FRESHNESS_PATH`) with an `Authorization: Bearer` header
+matching `ESHU_AWS_FRESHNESS_TOKEN`.
+
+GuardDuty findings rule pattern:
+
+```json
+{
+  "source": ["aws.guardduty"],
+  "detail-type": ["GuardDuty Finding"]
+}
+```
+
+Security Hub imported findings rule pattern:
+
+```json
+{
+  "source": ["aws.securityhub"],
+  "detail-type": ["Security Hub Findings - Imported"]
+}
+```
+
+Both rules require a 12-digit AWS account ID and non-wildcard
+region, and forward only bounded trigger identity (`kind:
+"config_change"`, account, region, event ID, timestamp,
+`service_kind`, and up to 100 unique `finding_ids` and 100 unique
+affected `resource_ids`) to core's `/api/v1/webhook/intake/aws`
+endpoint so collectors can re-collect the affected scope. Finding
+payloads are never stored here.
