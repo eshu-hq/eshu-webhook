@@ -118,15 +118,17 @@ type IncidentIntakeRequest struct {
 
 // AWSIntakeRequest is the v1 wire form of one normalized AWS freshness trigger.
 type AWSIntakeRequest struct {
-	APIVersion   string `json:"api_version"`
-	EventID      string `json:"event_id"`
-	Kind         string `json:"kind"`
-	AccountID    string `json:"account_id"`
-	Region       string `json:"region"`
-	ServiceKind  string `json:"service_kind"`
-	ResourceType string `json:"resource_type"`
-	ResourceID   string `json:"resource_id"`
-	ObservedAt   string `json:"observed_at"`
+	APIVersion   string   `json:"api_version"`
+	EventID      string   `json:"event_id"`
+	Kind         string   `json:"kind"`
+	AccountID    string   `json:"account_id"`
+	Region       string   `json:"region"`
+	ServiceKind  string   `json:"service_kind"`
+	ResourceType string   `json:"resource_type"`
+	ResourceID   string   `json:"resource_id"`
+	ObservedAt   string   `json:"observed_at"`
+	FindingIDs   []string `json:"finding_ids,omitempty"`
+	ResourceIDs  []string `json:"resource_ids,omitempty"`
 }
 
 // GCPIntakeRequest is the v1 wire form of one normalized GCP freshness trigger.
