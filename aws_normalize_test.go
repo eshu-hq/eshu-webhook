@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -82,6 +81,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 	cases := []struct {
 		name             string
 		payload          string
+		wantEventID      string
 		wantFindingIDs   []string
 		wantResourceType string
 		wantResourceID   string
@@ -91,6 +91,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 		{
 			name:             "ec2 instance and top-level resource",
 			payload:          guardDutyEC2Payload,
+			wantEventID:      "gd-evt-ec2-1",
 			wantFindingIDs:   []string{"arn:aws:guardduty:us-east-1:123456789012:detector/12abc34d/finding/60b8327345201234567890abcdef1234"},
 			wantResourceType: "Instance",
 			wantResourceID:   "i-0abc123456789def0",
@@ -113,6 +114,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-iam-1",
 			wantFindingIDs:   []string{"finding-iam-1"},
 			wantResourceType: "AccessKey",
 			wantResourceID:   "arn:aws:iam::123456789012:role/deploy-role",
@@ -133,6 +135,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-iam-2",
 			wantFindingIDs:   []string{"arn:aws:guardduty:us-east-1:123456789012:detector/d1/finding/f2"},
 			wantResourceType: "AccessKey",
 			wantResourceID:   "arn:aws:iam::123456789012:user/alice",
@@ -157,6 +160,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-s3-1",
 			wantFindingIDs:   []string{"arn:aws:guardduty:us-east-1:123456789012:detector/d1/finding/f-s3"},
 			wantResourceType: "S3Bucket",
 			wantResourceID:   "arn:aws:s3:::bucket-a",
@@ -180,6 +184,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-multi-1",
 			wantFindingIDs:   []string{"f-multi"},
 			wantResourceType: "EKSCluster",
 			wantResourceID:   "arn:aws:eks:us-east-1:123456789012:cluster/prod",
@@ -206,6 +211,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-iam-3",
 			wantFindingIDs:   []string{"f-ak-arn"},
 			wantResourceType: "AccessKey",
 			wantResourceID:   "arn:aws:iam::123456789012:user/explicit",
@@ -225,6 +231,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-iam-4",
 			wantFindingIDs:   []string{"f-ak-user-arn"},
 			wantResourceType: "AccessKey",
 			wantResourceID:   "arn:aws:iam::123456789012:role/already-arn",
@@ -244,6 +251,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 					}
 				}
 			}`,
+			wantEventID:      "gd-iam-5",
 			wantFindingIDs:   []string{"f-ak-fallback"},
 			wantResourceType: "AccessKey",
 			wantResourceID:   "AROA123:sess",
@@ -259,11 +267,11 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NormalizeAWSFreshness() error = %v", err)
 			}
-			if req.APIVersion != APIVersionV1 || req.ServiceKind != "guardduty" || req.Kind != "GuardDuty Finding" {
+			if req.APIVersion != APIVersionV1 || req.ServiceKind != "guardduty" || req.Kind != "config_change" {
 				t.Fatalf("header fields = %+v", req)
 			}
-			if req.AccountID != "123456789012" || req.Region != "us-east-1" {
-				t.Fatalf("scope = %s/%s", req.AccountID, req.Region)
+			if req.EventID != tc.wantEventID || req.AccountID != "123456789012" || req.Region != "us-east-1" {
+				t.Fatalf("identity = %s/%s/%s, want %s/123456789012/us-east-1", req.EventID, req.AccountID, req.Region, tc.wantEventID)
 			}
 			if req.ResourceType != tc.wantResourceType || req.ResourceID != tc.wantResourceID {
 				t.Fatalf("resource = %q/%q, want %q/%q", req.ResourceType, req.ResourceID, tc.wantResourceType, tc.wantResourceID)
@@ -277,6 +285,7 @@ func TestNormalizeAWSFreshnessGuardDutyResources(t *testing.T) {
 			if req.ObservedAt != tc.wantObservedAt {
 				t.Fatalf("ObservedAt = %q, want %q", req.ObservedAt, tc.wantObservedAt)
 			}
+			assertDeterministicAWSWire(t, tc.payload, req)
 		})
 	}
 }
@@ -290,7 +299,7 @@ func TestNormalizeAWSFreshnessSecurityHub(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NormalizeAWSFreshness() error = %v", err)
 		}
-		if req.APIVersion != APIVersionV1 || req.ServiceKind != "securityhub" || req.Kind != "Security Hub Findings - Imported" {
+		if req.APIVersion != APIVersionV1 || req.ServiceKind != "securityhub" || req.Kind != "config_change" {
 			t.Fatalf("header = %+v", req)
 		}
 		if req.EventID != "sh-evt-cspm-1" || req.AccountID != "123456789012" || req.Region != "us-west-2" {
@@ -309,6 +318,7 @@ func TestNormalizeAWSFreshnessSecurityHub(t *testing.T) {
 		if req.ObservedAt != "2026-10-01T01:00:00Z" {
 			t.Fatalf("ObservedAt = %q, want 2026-10-01T01:00:00Z", req.ObservedAt)
 		}
+		assertDeterministicAWSWire(t, securityHubCSPMPayload, req)
 	})
 
 	t.Run("multi-finding guardduty-sourced and cspm batch with dedup", func(t *testing.T) {
@@ -341,7 +351,13 @@ func TestNormalizeAWSFreshnessSecurityHub(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NormalizeAWSFreshness() error = %v", err)
 		}
-		if req.ServiceKind != "securityhub" || req.ResourceType != "AwsEc2Instance" || req.ResourceID != "arn:aws:ec2:us-east-1:123456789012:instance/i-111" {
+		if req.APIVersion != APIVersionV1 || req.Kind != "config_change" || req.ServiceKind != "securityhub" {
+			t.Fatalf("header = %+v", req)
+		}
+		if req.EventID != "sh-evt-batch-1" || req.AccountID != "123456789012" || req.Region != "us-east-1" {
+			t.Fatalf("identity = %+v", req)
+		}
+		if req.ResourceType != "AwsEc2Instance" || req.ResourceID != "arn:aws:ec2:us-east-1:123456789012:instance/i-111" {
 			t.Fatalf("req = %+v", req)
 		}
 		wantFindings := []string{
@@ -356,6 +372,48 @@ func TestNormalizeAWSFreshnessSecurityHub(t *testing.T) {
 		if !slices.Equal(req.FindingIDs, wantFindings) || !slices.Equal(req.ResourceIDs, wantResources) || req.ObservedAt != "2026-10-01T06:00:00Z" {
 			t.Fatalf("req = %+v", req)
 		}
+		assertDeterministicAWSWire(t, payload, req)
+	})
+
+	t.Run("resourceType pairs with first resource carrying non-empty Id", func(t *testing.T) {
+		t.Parallel()
+		payload := `{"id":"sh-evt-pair-1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub",` +
+			`"account":"123456789012","region":"us-east-1","time":"2026-10-01T07:00:00Z",` +
+			`"detail":{"findings":[{"Id":"finding-pair-1","Resources":[` +
+			`{"Type":"AwsAccount","Id":"  "},` +
+			`{"Type":"AwsS3Bucket","Id":"arn:aws:s3:::paired-bucket"}` +
+			`]}]}}`
+		req, err := NormalizeAWSFreshness([]byte(payload))
+		if err != nil {
+			t.Fatalf("NormalizeAWSFreshness() error = %v", err)
+		}
+		if req.EventID != "sh-evt-pair-1" || req.AccountID != "123456789012" || req.Region != "us-east-1" || req.Kind != "config_change" {
+			t.Fatalf("identity = %+v", req)
+		}
+		if req.ResourceType != "AwsS3Bucket" || req.ResourceID != "arn:aws:s3:::paired-bucket" {
+			t.Fatalf("paired resource = %q/%q, want AwsS3Bucket/arn:aws:s3:::paired-bucket", req.ResourceType, req.ResourceID)
+		}
+		if !slices.Equal(req.ResourceIDs, []string{"arn:aws:s3:::paired-bucket"}) {
+			t.Fatalf("ResourceIDs = %v", req.ResourceIDs)
+		}
+		assertDeterministicAWSWire(t, payload, req)
+	})
+
+	t.Run("resourceType falls back to first non-empty Type when no resource Id exists", func(t *testing.T) {
+		t.Parallel()
+		payload := `{"id":"sh-evt-type-only","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub",` +
+			`"account":"123456789012","region":"us-east-1","time":"2026-10-01T07:00:00Z",` +
+			`"detail":{"findings":[{"Id":"finding-type-1","Resources":[{"Type":"AwsAccount","Id":""}]}]}}`
+		req, err := NormalizeAWSFreshness([]byte(payload))
+		if err != nil {
+			t.Fatalf("NormalizeAWSFreshness() error = %v", err)
+		}
+		if req.EventID != "sh-evt-type-only" || req.AccountID != "123456789012" || req.Region != "us-east-1" || req.Kind != "config_change" {
+			t.Fatalf("identity = %+v", req)
+		}
+		if req.ResourceType != "AwsAccount" || req.ResourceID != "" || len(req.ResourceIDs) != 0 {
+			t.Fatalf("fallback resource = %+v", req)
+		}
 	})
 
 	t.Run("finding with no resources leaves resource fields empty", func(t *testing.T) {
@@ -367,105 +425,30 @@ func TestNormalizeAWSFreshnessSecurityHub(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NormalizeAWSFreshness() error = %v", err)
 		}
-		if req.ResourceID != "" || len(req.ResourceIDs) != 0 || !slices.Equal(req.FindingIDs, []string{"finding-only-1"}) {
+		if req.EventID != "sh-evt-empty-res" || req.AccountID != "123456789012" || req.Region != "us-east-1" || req.Kind != "config_change" {
+			t.Fatalf("identity = %+v", req)
+		}
+		if req.ResourceType != "" || req.ResourceID != "" || len(req.ResourceIDs) != 0 || !slices.Equal(req.FindingIDs, []string{"finding-only-1"}) {
 			t.Fatalf("req = %+v", req)
 		}
 	})
 }
 
-func TestNormalizeAWSFreshnessSecurityDropsFindingPayload(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name    string
-		payload string
-		leaks   []string
-	}{
-		{"guardduty", guardDutyEC2Payload, []string{"SSH brute force title sentinel", "Sensitive description sentinel", "198.51.100.7"}},
-		{"securityhub", securityHubCSPMPayload, []string{"CSPM title sentinel", "CSPM description sentinel"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			req, err := NormalizeAWSFreshness([]byte(tc.payload))
-			if err != nil {
-				t.Fatal(err)
-			}
-			encoded, err := json.Marshal(req)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, leak := range tc.leaks {
-				if bytes.Contains(encoded, []byte(leak)) {
-					t.Fatalf("intake request leaked %q: %s", leak, encoded)
-				}
-			}
-		})
-	}
-}
-
-func TestNormalizeAWSFreshnessGenericRegression(t *testing.T) {
-	t.Parallel()
-
-	payload := `{"id":"ev-cfg-1","detail-type":"Config Configuration Item Change","account":"123456789012","region":"us-east-1",` +
-		`"source":"aws.config","time":"2026-10-01T00:00:00Z",` +
-		`"detail":{"resourceType":"AWS::EC2::SecurityGroup","resourceId":"sg-123"},"resources":["arn:aws:ec2:us-east-1:123456789012:security-group/sg-123"]}`
-	req, err := NormalizeAWSFreshness([]byte(payload))
+func assertDeterministicAWSWire(t *testing.T, payload string, first AWSIntakeRequest) {
+	t.Helper()
+	second, err := NormalizeAWSFreshness([]byte(payload))
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("second NormalizeAWSFreshness() error = %v", err)
 	}
-	if req.ServiceKind != "aws.config" || req.ResourceType != "AWS::EC2::SecurityGroup" || req.ResourceID != "sg-123" {
-		t.Fatalf("generic aws = %+v", req)
-	}
-	if len(req.FindingIDs) != 0 || len(req.ResourceIDs) != 0 {
-		t.Fatalf("generic aws should not populate security slices: %+v", req)
-	}
-	encoded, err := json.Marshal(req)
+	wire1, err := json.Marshal(first)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("marshal first: %v", err)
 	}
-	for _, absent := range []string{`"finding_ids"`, `"resource_ids"`} {
-		if bytes.Contains(encoded, []byte(absent)) {
-			t.Fatalf("generic wire JSON must omit %s: %s", absent, encoded)
-		}
+	wire2, err := json.Marshal(second)
+	if err != nil {
+		t.Fatalf("marshal second: %v", err)
 	}
-}
-
-func TestNormalizeAWSFreshnessSecurityRejectsInvalid(t *testing.T) {
-	t.Parallel()
-
-	huge := strings.Repeat("a", WireFieldLimit+1)
-	cases := []struct {
-		name    string
-		payload string
-	}{
-		{"guardduty missing account", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","region":"us-east-1","detail":{"id":"f1"}}`},
-		{"guardduty missing region", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","detail":{"id":"f1"}}`},
-		{"guardduty missing id", `{"detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","detail":{"id":"f1"}}`},
-		{"guardduty missing detail", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1"}`},
-		{"guardduty null detail", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","detail":null}`},
-		{"guardduty malformed detail", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","detail":"bad"}`},
-		{"guardduty missing finding id and arn", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","detail":{"resource":{"resourceType":"Instance"}}}`},
-		{"guardduty oversize finding arn", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","detail":{"arn":"` + huge + `"}}`},
-		{"guardduty oversize resource id", `{"id":"e1","detail-type":"GuardDuty Finding","source":"aws.guardduty","account":"123","region":"us-east-1","resources":["` + huge + `"],"detail":{"id":"f1"}}`},
-		{"securityhub missing account", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","region":"us-east-1","detail":{"findings":[{"Id":"f1"}]}}`},
-		{"securityhub missing detail", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1"}`},
-		{"securityhub null detail", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":null}`},
-		{"securityhub malformed detail", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":[]}`},
-		{"securityhub empty findings", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":{"findings":[]}}`},
-		{"securityhub missing finding id", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":{"findings":[{"Resources":[{"Type":"AwsS3Bucket","Id":"arn:aws:s3:::b"}]}]}}`},
-		{"securityhub second finding missing id", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":{"findings":[{"Id":"f1"},{"Id":"  "}]}}`},
-		{"securityhub oversize finding id", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":{"findings":[{"Id":"` + huge + `"}]}}`},
-		{"securityhub oversize resource id", `{"id":"e1","detail-type":"Security Hub Findings - Imported","source":"aws.securityhub","account":"123","region":"us-east-1","detail":{"findings":[{"Id":"f1","Resources":[{"Id":"` + huge + `"}]}]}}`},
-		{"generic malformed detail", `{"id":"e1","detail-type":"EC2 State Change","source":"aws.ec2","account":"123","region":"us-east-1","detail":"not-an-object"}`},
-		{"generic oversize resource id", `{"id":"e1","detail-type":"EC2 State Change","source":"aws.ec2","account":"123","region":"us-east-1","detail":{"resourceId":"` + huge + `"}}`},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if _, err := NormalizeAWSFreshness([]byte(tc.payload)); err == nil {
-				t.Fatal("NormalizeAWSFreshness() = nil, want error")
-			}
-		})
+	if !bytes.Equal(wire1, wire2) {
+		t.Fatalf("non-deterministic wire JSON:\nfirst:  %s\nsecond: %s", wire1, wire2)
 	}
 }

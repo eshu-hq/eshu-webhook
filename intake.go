@@ -35,6 +35,11 @@ var IntakeRoutes = map[string]string{
 // megabytes through one field past the body cap in many small keys.
 const WireFieldLimit = 4096
 
+// WireSliceLimit bounds slice-valued intake fields (such as AWS finding_ids
+// and resource_ids) so a single batched delivery cannot push the serialized
+// intake body near core's 1 MiB request cap.
+const WireSliceLimit = 100
+
 // intakeRequestTimeout bounds one core intake submission. A slow core must
 // surface as a 5xx to the provider (which redelivers), never as an
 // unbounded handler block.

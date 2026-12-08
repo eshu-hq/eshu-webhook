@@ -18,6 +18,7 @@ const (
 	awsSourceSecurityHub     = "aws.securityhub"
 	awsDetailTypeSecurityHub = "Security Hub Findings - Imported"
 
+	awsKindConfigChange   = "config_change"
 	awsServiceGuardDuty   = "guardduty"
 	awsServiceSecurityHub = "securityhub"
 )
@@ -131,9 +132,9 @@ func NormalizeAWSFreshness(payload []byte) (AWSIntakeRequest, error) {
 	}
 	switch {
 	case source == awsSourceGuardDuty && detailType == awsDetailTypeGuardDuty:
-		return normalizeAWSGuardDuty(event, eventID, detailType, account, region)
+		return normalizeAWSGuardDuty(event, eventID, account, region)
 	case source == awsSourceSecurityHub && detailType == awsDetailTypeSecurityHub:
-		return normalizeAWSSecurityHub(event, eventID, detailType, account, region)
+		return normalizeAWSSecurityHub(event, eventID, account, region)
 	default:
 		return normalizeAWSGeneric(event, eventID, detailType, account, region, source)
 	}
@@ -171,7 +172,10 @@ func normalizeAWSGeneric(event awsEventBridgeEnvelope, eventID, detailType, acco
 	return req, nil
 }
 
-func normalizeAWSGuardDuty(event awsEventBridgeEnvelope, eventID, detailType, account, region string) (AWSIntakeRequest, error) {
+func normalizeAWSGuardDuty(event awsEventBridgeEnvelope, eventID, account, region string) (AWSIntakeRequest, error) {
+	if err := validateAWSSecurityScope(account, region); err != nil {
+		return AWSIntakeRequest{}, err
+	}
 	rawDetail := bytes.TrimSpace(event.Detail)
 	if len(rawDetail) == 0 || bytes.Equal(rawDetail, []byte("null")) {
 		return AWSIntakeRequest{}, errors.New("aws guardduty finding is missing detail")
@@ -192,7 +196,7 @@ func normalizeAWSGuardDuty(event awsEventBridgeEnvelope, eventID, detailType, ac
 	req := AWSIntakeRequest{
 		APIVersion:   APIVersionV1,
 		EventID:      eventID,
-		Kind:         detailType,
+		Kind:         awsKindConfigChange,
 		AccountID:    account,
 		Region:       region,
 		ServiceKind:  awsServiceGuardDuty,
@@ -208,7 +212,10 @@ func normalizeAWSGuardDuty(event awsEventBridgeEnvelope, eventID, detailType, ac
 	return req, nil
 }
 
-func normalizeAWSSecurityHub(event awsEventBridgeEnvelope, eventID, detailType, account, region string) (AWSIntakeRequest, error) {
+func normalizeAWSSecurityHub(event awsEventBridgeEnvelope, eventID, account, region string) (AWSIntakeRequest, error) {
+	if err := validateAWSSecurityScope(account, region); err != nil {
+		return AWSIntakeRequest{}, err
+	}
 	rawDetail := bytes.TrimSpace(event.Detail)
 	if len(rawDetail) == 0 || bytes.Equal(rawDetail, []byte("null")) {
 		return AWSIntakeRequest{}, errors.New("aws securityhub event is missing detail")
@@ -221,12 +228,13 @@ func normalizeAWSSecurityHub(event awsEventBridgeEnvelope, eventID, detailType, 
 		return AWSIntakeRequest{}, errors.New("aws securityhub event requires at least one finding")
 	}
 	var (
-		findingIDs   []string
-		resourceIDs  []string
-		resourceType string
-		timestamps   = []string{event.Time}
-		seenFindings = map[string]struct{}{}
-		seenRes      = map[string]struct{}{}
+		findingIDs           []string
+		resourceIDs          []string
+		primaryResourceType  string
+		fallbackResourceType string
+		timestamps           = []string{event.Time}
+		seenFindings         = map[string]struct{}{}
+		seenRes              = map[string]struct{}{}
 	)
 	for _, finding := range detail.Findings {
 		findingID := strings.TrimSpace(finding.ID)
@@ -236,20 +244,29 @@ func normalizeAWSSecurityHub(event awsEventBridgeEnvelope, eventID, detailType, 
 		findingIDs = appendUnique(findingIDs, seenFindings, findingID)
 		timestamps = append(timestamps, finding.UpdatedAt, finding.CreatedAt)
 		for _, res := range finding.Resources {
-			if resourceType == "" {
-				resourceType = strings.TrimSpace(res.Type)
+			resType := strings.TrimSpace(res.Type)
+			resID := strings.TrimSpace(res.ID)
+			if fallbackResourceType == "" && resType != "" {
+				fallbackResourceType = resType
 			}
-			resourceIDs = appendUnique(resourceIDs, seenRes, res.ID)
+			if resID != "" {
+				if len(resourceIDs) == 0 {
+					primaryResourceType = resType
+				}
+				resourceIDs = appendUnique(resourceIDs, seenRes, resID)
+			}
 		}
 	}
 	primaryResource := ""
+	resourceType := fallbackResourceType
 	if len(resourceIDs) > 0 {
 		primaryResource = resourceIDs[0]
+		resourceType = primaryResourceType
 	}
 	req := AWSIntakeRequest{
 		APIVersion:   APIVersionV1,
 		EventID:      eventID,
-		Kind:         detailType,
+		Kind:         awsKindConfigChange,
 		AccountID:    account,
 		Region:       region,
 		ServiceKind:  awsServiceSecurityHub,
@@ -352,6 +369,28 @@ func appendUnique(items []string, seen map[string]struct{}, raw string) []string
 	return append(items, value)
 }
 
+func validateAWSSecurityScope(account, region string) error {
+	if !isValidAWSAccountID(account) {
+		return fmt.Errorf("aws account_id %q must be a 12-digit ASCII account id", account)
+	}
+	if strings.Contains(region, "*") {
+		return fmt.Errorf("aws region %q must not contain wildcard", region)
+	}
+	return nil
+}
+
+func isValidAWSAccountID(account string) bool {
+	if len(account) != 12 {
+		return false
+	}
+	for i := range len(account) {
+		if account[i] < '0' || account[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func validateAWSRequest(req AWSIntakeRequest) error {
 	if err := CheckWireLengths(map[string]string{
 		"event_id": req.EventID, "kind": req.Kind, "account_id": req.AccountID,
@@ -367,6 +406,9 @@ func validateAWSRequest(req AWSIntakeRequest) error {
 }
 
 func checkWireSliceLengths(field string, values []string) error {
+	if len(values) > WireSliceLimit {
+		return fmt.Errorf("intake field %q exceeds %d items", field, WireSliceLimit)
+	}
 	for _, value := range values {
 		if len(value) > WireFieldLimit {
 			return fmt.Errorf("intake field %q exceeds %d bytes", field, WireFieldLimit)
