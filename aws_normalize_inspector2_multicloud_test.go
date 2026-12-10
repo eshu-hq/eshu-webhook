@@ -117,7 +117,7 @@ func TestNormalizeAWSFreshnessInspector2NonAWSResourceUsesEnvelopeIdentity(t *te
 				t.Fatalf("identity must come from the envelope: %+v", req)
 			}
 			if req.ResourceID != tc.wantResourceID || req.ResourceType != tc.wantType {
-				t.Fatalf("resource = %q/%q, want verbatim %q/%q", req.ResourceID, req.ResourceType, tc.wantResourceID, tc.wantType)
+				t.Fatalf("resource = %q/%q, want trimmed %q/%q", req.ResourceID, req.ResourceType, tc.wantResourceID, tc.wantType)
 			}
 			if !slices.Equal(req.ResourceIDs, []string{tc.wantResourceID}) {
 				t.Fatalf("resource_ids = %v", req.ResourceIDs)
