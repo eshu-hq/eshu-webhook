@@ -24,7 +24,7 @@ diagram for quick reading.
   and token checks in `signature.go`; GCP Pub/Sub OIDC and
   JWKS verification in `oidc.go` / `oidc_jwks.go`; intake posts
   in `intake.go`.
-- Standard library only, Go `1.26.11` pinned in `go.mod`
+- Standard library only, Go `1.26.12` pinned in `go.mod`
   (module `github.com/eshu-hq/eshu-webhook`).
 - No storage of any kind. See
   [boundaries](../concepts/boundaries.md).
