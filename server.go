@@ -264,12 +264,29 @@ func (s *Server) handleAWSFreshness(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "invalid aws freshness token")
 		return
 	}
-	req, err := NormalizeAWSFreshness(body)
+	req, err := NormalizeAWSFreshnessGated(body, s.cfg.AWSInspector2Gate)
+	var ignored *AWSIgnoredError
+	if errors.As(err, &ignored) {
+		writeAWSIgnoredAccepted(w, ignored.Reason)
+		return
+	}
 	if err != nil {
 		writeUnprocessable(w, err)
 		return
 	}
 	s.submitRequest(w, r, IntakeRoutes["aws"], req)
+}
+
+// writeAWSIgnoredAccepted acknowledges a verified AWS delivery the edge gate
+// dropped: 202 with the ignored decision and the machine reason, no intake
+// call, so EventBridge does not retry it.
+func writeAWSIgnoredAccepted(w http.ResponseWriter, reason string) {
+	setIgnored(w, reason)
+	writeJSON(w, http.StatusAccepted, map[string]string{
+		"status":   "ignored",
+		"decision": "ignored",
+		"reason":   reason,
+	})
 }
 
 func (s *Server) handleGCPFreshness(w http.ResponseWriter, r *http.Request) {

@@ -44,6 +44,13 @@ const (
 	authPathNone           = "none"
 )
 
+// Machine reasons for Inspector v2 deliveries the AWS edge gate answered 202
+// without an intake call. Both belong to the closed reason set.
+const (
+	reasonInspector2SeverityFiltered     = "inspector2_severity_filtered"
+	reasonInspector2ResourceTypeFiltered = "inspector2_resource_type_filtered"
+)
+
 // durationBuckets are the upper bounds, in seconds, of the request duration
 // histogram. They span a local reject (microseconds) to the bounded intake
 // uplink timeout.

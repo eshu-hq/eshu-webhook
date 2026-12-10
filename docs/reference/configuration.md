@@ -92,6 +92,8 @@ deliveries fail closed with `401`.
 | `ESHU_WEBHOOK_JIRA_PATH` | `/webhooks/jira` | Jira route |
 | `ESHU_AWS_FRESHNESS_PATH` | `/webhooks/aws/eventbridge` | AWS route |
 | `ESHU_GCP_FRESHNESS_PATH` | `/webhook/gcp-freshness` | GCP route |
+| `ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` | `CRITICAL,HIGH` | Inspector v2 severities forwarded to core; others get `202` `inspector2_severity_filtered`. Values: `INFORMATIONAL`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`, `UNTRIAGED`. Entries are trimmed, case-insensitive, and deduplicated; a blank entry or an invalid value stops startup |
+| `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` | empty (all) | Inspector v2 resource types forwarded to core; a finding with none of them gets `202` `inspector2_resource_type_filtered`. Empty passes every type, including Azure and GCP resources (forwarded with `id` and `type` unchanged apart from trimmed surrounding whitespace, and the AWS envelope's account and region). A non-empty list accepts only the four AWS types, so it excludes Azure and GCP findings; set all four for AWS-only pushes. Values: `AWS_EC2_INSTANCE`, `AWS_ECR_CONTAINER_IMAGE`, `AWS_ECR_REPOSITORY`, `AWS_LAMBDA_FUNCTION`. Match the collector's `inspector2.findings.resource_types`. Entries are trimmed, case-insensitive, and deduplicated; a blank entry or an invalid value stops startup |
 
 ## The incident providers need a scope
 

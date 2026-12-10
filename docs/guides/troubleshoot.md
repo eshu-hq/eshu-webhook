@@ -28,8 +28,13 @@ If `/readyz` is fine, read the `reason` field in the logs:
   log.
 
 Reasons worth knowing also include `accepted`, `ping`,
-`invalid_payload`. Startup failures almost always mean
-configuration: no provider secret or token set, or only one
-of the intake URL and token. The process refuses to start
-rather than run half-configured. Double-check names in
+`invalid_payload`, `inspector2_severity_filtered`, and
+`inspector2_resource_type_filtered`. The last two are `202`
+`ignored` answers: the Inspector v2 edge gate dropped a valid
+finding on purpose (see [provider setup](seed.md)).
+
+Startup failures almost always mean configuration: no provider
+secret or token set, or only one of the intake URL and token.
+The process refuses to start rather than run half-configured.
+Double-check names in
 [configuration](../reference/configuration.md).

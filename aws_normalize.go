@@ -114,10 +114,22 @@ type awsSecurityHubResource struct {
 }
 
 // NormalizeAWSFreshness converts a verified EventBridge delivery (bearer
-// token auth) into an AWS intake request. GuardDuty Finding and Security Hub
-// Findings - Imported events extract finding IDs and affected resources for
-// scoped re-collection; all other EventBridge events keep the generic mapping.
+// token auth) into an AWS intake request. GuardDuty Finding, Security Hub
+// Findings - Imported, and Inspector2 Finding events extract finding IDs and
+// affected resources for scoped re-collection; all other EventBridge events
+// keep the generic mapping.
+//
+// NormalizeAWSFreshness applies the default Inspector v2 edge gate; servers
+// use NormalizeAWSFreshnessGated with the configured gate.
 func NormalizeAWSFreshness(payload []byte) (AWSIntakeRequest, error) {
+	return NormalizeAWSFreshnessGated(payload, DefaultAWSInspector2Gate())
+}
+
+// NormalizeAWSFreshnessGated is NormalizeAWSFreshness with an explicit
+// Inspector v2 severity and resource-type gate. A well-formed Inspector v2
+// delivery the gate drops returns an *AWSIgnoredError and no request;
+// malformed deliveries return an ordinary error so they stay a 422.
+func NormalizeAWSFreshnessGated(payload []byte, gate AWSInspector2Gate) (AWSIntakeRequest, error) {
 	var event awsEventBridgeEnvelope
 	if err := decodePayload(payload, &event); err != nil {
 		return AWSIntakeRequest{}, err
@@ -135,6 +147,8 @@ func NormalizeAWSFreshness(payload []byte) (AWSIntakeRequest, error) {
 		return normalizeAWSGuardDuty(event, eventID, account, region)
 	case source == awsSourceSecurityHub && detailType == awsDetailTypeSecurityHub:
 		return normalizeAWSSecurityHub(event, eventID, account, region)
+	case source == awsSourceInspector2 && detailType == awsDetailTypeInspector2:
+		return normalizeAWSInspector2(event, eventID, account, region, gate)
 	default:
 		return normalizeAWSGeneric(event, eventID, detailType, account, region, source)
 	}

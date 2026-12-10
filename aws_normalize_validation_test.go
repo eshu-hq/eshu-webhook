@@ -21,6 +21,7 @@ func TestNormalizeAWSFreshnessSecurityDropsFindingPayload(t *testing.T) {
 	}{
 		{"guardduty", guardDutyEC2Payload, []string{"SSH brute force title sentinel", "Sensitive description sentinel", "198.51.100.7"}},
 		{"securityhub", securityHubCSPMPayload, []string{"CSPM title sentinel", "CSPM description sentinel"}},
+		{"inspector2", inspector2EC2Payload, []string{"Inspector title sentinel", "Inspector description sentinel", "192.0.2.10", "ami-02ff980600c693b38", "example.invalid/sentinel"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

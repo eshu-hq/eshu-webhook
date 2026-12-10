@@ -4,6 +4,8 @@
 package webhook
 
 import (
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -171,6 +173,64 @@ func TestLoadConfigRejectsPartialGCPFreshnessOIDCConfig(t *testing.T) {
 			t.Parallel()
 			if _, err := LoadConfig(envOf(tc.env)); err == nil {
 				t.Fatalf("LoadConfig(%s) = nil, want error", tc.name)
+			}
+		})
+	}
+}
+
+func TestLoadConfigInspector2GateDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := LoadConfig(envOf(map[string]string{"ESHU_AWS_FRESHNESS_TOKEN": "t"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.AWSInspector2Gate.Severities(); !slices.Equal(got, []string{"CRITICAL", "HIGH"}) {
+		t.Fatalf("default severities = %v, want [CRITICAL HIGH]", got)
+	}
+	if got := cfg.AWSInspector2Gate.ResourceTypes(); len(got) != 0 {
+		t.Fatalf("default resource types = %v, want empty (all)", got)
+	}
+}
+
+func TestLoadConfigInspector2GateOverrides(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := LoadConfig(envOf(map[string]string{
+		"ESHU_AWS_FRESHNESS_TOKEN":                     "t",
+		"ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES":     "CRITICAL, HIGH, MEDIUM",
+		"ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES": "AWS_EC2_INSTANCE,AWS_LAMBDA_FUNCTION",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.AWSInspector2Gate.Severities(); !slices.Equal(got, []string{"CRITICAL", "HIGH", "MEDIUM"}) {
+		t.Fatalf("severities = %v", got)
+	}
+	if got := cfg.AWSInspector2Gate.ResourceTypes(); !slices.Equal(got, []string{"AWS_EC2_INSTANCE", "AWS_LAMBDA_FUNCTION"}) {
+		t.Fatalf("resource types = %v", got)
+	}
+}
+
+func TestLoadConfigInspector2GateRejectsInvalidValues(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, key, value string
+	}{
+		{"unknown severity", "ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES", "CRITICAL,URGENT"},
+		{"blank severity entry", "ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES", "HIGH,,LOW"},
+		{"unknown resource type", "ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES", "AWS_RDS_INSTANCE"},
+		{"blank resource type entry", "ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES", "AWS_EC2_INSTANCE,"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := LoadConfig(envOf(map[string]string{"ESHU_AWS_FRESHNESS_TOKEN": "t", tc.key: tc.value}))
+			if err == nil {
+				t.Fatalf("LoadConfig(%s=%q) = nil, want startup error", tc.key, tc.value)
+			}
+			if !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("error %q does not name %s", err, tc.key)
 			}
 		})
 	}
