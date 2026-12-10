@@ -269,13 +269,24 @@ func TestNormalizeAWSFreshnessInspector2MalformedIsInvalidNotIgnored(t *testing.
 		{"wildcard region", strings.Replace(inspector2EC2Payload, `"region": "eu-central-1",`+"\n"+`  "resources"`, `"region": "eu-*",`+"\n"+`  "resources"`, 1)},
 		{"resource_ids over cap", withFinding(`{"findingArn":"a","severity":"HIGH","resources":[` + strings.Join(tooMany, ",") + `]}`)},
 		{"finding arn over field cap", withFinding(`{"findingArn":"` + strings.Repeat("a", WireFieldLimit+1) + `","severity":"HIGH","resources":` + ec2 + `}`)},
+		// Bounds hold before gating: a LOW finding the default gate would
+		// drop is still a 422 when it is oversized, never a 202 ignore.
+		{"resource_ids over cap with gate-filtered severity", withFinding(`{"findingArn":"a","severity":"LOW","resources":[` + strings.Join(tooMany, ",") + `]}`)},
+		{"finding arn over field cap with gate-filtered severity", withFinding(`{"findingArn":"` + strings.Repeat("a", WireFieldLimit+1) + `","severity":"LOW","resources":` + ec2 + `}`)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			// A permissive gate would admit anything; a malformed payload
 			// must still fail validation instead of being ignored.
-			for _, gate := range []AWSInspector2Gate{DefaultAWSInspector2Gate(), mustInspector2Gate(t, "INFORMATIONAL,LOW,MEDIUM,HIGH,CRITICAL,UNTRIAGED", "")} {
+			// The Lambda-only gate filters every EC2 case by resource type,
+			// so it pins validation before the resource-type gate as well.
+			gates := []AWSInspector2Gate{
+				DefaultAWSInspector2Gate(),
+				mustInspector2Gate(t, "INFORMATIONAL,LOW,MEDIUM,HIGH,CRITICAL,UNTRIAGED", ""),
+				mustInspector2Gate(t, "INFORMATIONAL,LOW,MEDIUM,HIGH,CRITICAL,UNTRIAGED", "AWS_LAMBDA_FUNCTION"),
+			}
+			for _, gate := range gates {
 				_, err := NormalizeAWSFreshnessGated([]byte(tc.payload), gate)
 				if err == nil {
 					t.Fatal("malformed inspector2 payload normalized without error")

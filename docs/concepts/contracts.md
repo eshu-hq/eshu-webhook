@@ -70,7 +70,8 @@ facts, and anything the code doesn't map is turned away:
   `resource_ids` are the unique non-empty `detail.resources[].id`
   values followed by the top-level `resources`, and the primary
   `resource_id` / `resource_type` is the first `detail.resources`
-  entry that passes the resource-type gate, verbatim. Inspector also
+  entry that passes the resource-type gate, verbatim apart from
+  trimmed surrounding whitespace. Inspector also
   reports Azure and GCP resources (`detail.resources[].provider`
   `AZURE` or `GCP`, with types such as
   `Microsoft.Compute/virtualMachines` or
