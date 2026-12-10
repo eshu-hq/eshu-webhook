@@ -84,8 +84,17 @@ The edge applies the same gates again from
 (default empty, meaning every type), and answers a dropped delivery
 `202` with reason `inspector2_severity_filtered` or
 `inspector2_resource_type_filtered`. Keep the resource-type list
-equal to the collector's `inspector2.findings.resource_types`. That
-setting only narrows which raw `cloud_security_finding` facts the
+equal to the collector's `inspector2.findings.resource_types`.
+With the default empty list, every resource type is forwarded,
+including the Azure and GCP resources Inspector can report
+(`Microsoft.Compute/virtualMachines`,
+`compute.googleapis.com/Instance`), with their `id` and `type`
+unchanged and the AWS envelope's account and region. A non-empty list
+accepts only the four AWS types, so it excludes Azure and GCP
+findings; set all four (`AWS_EC2_INSTANCE`,
+`AWS_ECR_CONTAINER_IMAGE`, `AWS_ECR_REPOSITORY`,
+`AWS_LAMBDA_FUNCTION`) for AWS-only pushes. The collector setting
+only narrows which raw `cloud_security_finding` facts the
 collector emits: a re-collection triggered for a type it does not
 emit still refreshes `cloud_resource_vulnerability_posture`, so a
 wider edge list costs extra scans but loses nothing.

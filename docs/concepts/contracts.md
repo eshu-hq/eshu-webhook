@@ -70,7 +70,15 @@ facts, and anything the code doesn't map is turned away:
   `resource_ids` are the unique non-empty `detail.resources[].id`
   values followed by the top-level `resources`, and the primary
   `resource_id` / `resource_type` is the first `detail.resources`
-  entry that passes the resource-type gate, verbatim. A missing
+  entry that passes the resource-type gate, verbatim. Inspector also
+  reports Azure and GCP resources (`detail.resources[].provider`
+  `AZURE` or `GCP`, with types such as
+  `Microsoft.Compute/virtualMachines` or
+  `compute.googleapis.com/Instance`); they are forwarded the same
+  way, with their `id` and `type` unchanged and `account_id` /
+  `region` still taken from the AWS envelope, never from the
+  resource's `provider`, `providerAccountId`, `providerOrgId`, or
+  `region`. A missing
   `findingArn`, a `severity` outside `INFORMATIONAL`, `LOW`,
   `MEDIUM`, `HIGH`, `CRITICAL`, `UNTRIAGED`, or no resource with
   both an `id` and a `type` returns `422` `invalid_payload` and
@@ -82,7 +90,13 @@ facts, and anything the code doesn't map is turned away:
   `{"status":"ignored","decision":"ignored","reason":"..."}`, no
   intake call, and `outcome="ignored"` in telemetry. Reasons are
   `inspector2_severity_filtered` and
-  `inspector2_resource_type_filtered`. A finding whose severity is
+  `inspector2_resource_type_filtered`. An empty resource-type
+  allowlist (the default) passes every type, AWS or not. A non-empty
+  allowlist accepts only the four AWS types, so setting it drops
+  Azure and GCP findings with `inspector2_resource_type_filtered`;
+  operators who want AWS-only pushes set all four AWS types
+  (`AWS_EC2_INSTANCE`, `AWS_ECR_CONTAINER_IMAGE`,
+  `AWS_ECR_REPOSITORY`, `AWS_LAMBDA_FUNCTION`). A finding whose severity is
   downgraded below the allowlist is not pushed; it waits for the
   scheduled reconcile. Gates are set with
   `ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` and
