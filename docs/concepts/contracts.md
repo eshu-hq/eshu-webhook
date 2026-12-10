@@ -76,7 +76,8 @@ facts, and anything the code doesn't map is turned away:
   `AZURE` or `GCP`, with types such as
   `Microsoft.Compute/virtualMachines` or
   `compute.googleapis.com/Instance`); they are forwarded the same
-  way, with their `id` and `type` unchanged and `account_id` /
+  way, with their `id` and `type` unchanged apart from trimmed
+  surrounding whitespace, and `account_id` /
   `region` still taken from the AWS envelope, never from the
   resource's `provider`, `providerAccountId`, `providerOrgId`, or
   `region`. A missing

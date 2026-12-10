@@ -89,7 +89,8 @@ With the default empty list, every resource type is forwarded,
 including the Azure and GCP resources Inspector can report
 (`Microsoft.Compute/virtualMachines`,
 `compute.googleapis.com/Instance`), with their `id` and `type`
-unchanged and the AWS envelope's account and region. A non-empty list
+unchanged apart from trimmed surrounding whitespace, and the AWS
+envelope's account and region. A non-empty list
 accepts only the four AWS types, so it excludes Azure and GCP
 findings; set all four (`AWS_EC2_INSTANCE`,
 `AWS_ECR_CONTAINER_IMAGE`, `AWS_ECR_REPOSITORY`,
