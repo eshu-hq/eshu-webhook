@@ -62,8 +62,10 @@ Inspector v2 findings rule pattern:
 
 Filter at the rule too, so low-severity bursts (an ECR image build
 or a CVE database refresh can emit thousands of findings) never
-reach the API Destination. A pattern that matches the default
-gate, optionally limited to the resource types you collect:
+reach the API Destination. This pattern keeps the default
+severities (`CRITICAL`, `HIGH`) and, as an example, only EC2 and
+Lambda resources. Drop or change the `resources` line to match the
+resource types you want pushed:
 
 ```json
 {
@@ -82,11 +84,17 @@ The edge applies the same gates again from
 (default empty, meaning every type), and answers a dropped delivery
 `202` with reason `inspector2_severity_filtered` or
 `inspector2_resource_type_filtered`. Keep the resource-type list
-equal to the collector's `inspector2.findings.resource_types`: a
-type the collector does not scan triggers a re-collection that
-finds nothing. A finding that is downgraded below the severity
-allowlist is not pushed, so it waits for the scheduled reconcile.
-`CLOSED` and `SUPPRESSED` findings are not filtered by status and
+equal to the collector's `inspector2.findings.resource_types`. That
+setting only narrows which raw `cloud_security_finding` facts the
+collector emits: a re-collection triggered for a type it does not
+emit still refreshes `cloud_resource_vulnerability_posture`, so a
+wider edge list costs extra scans but loses nothing.
+`inspector2.findings.resource_types` requires
+`eshu-collector-aws-cloud` with
+[eshu-hq/eshu-collector-aws-cloud#94](https://github.com/eshu-hq/eshu-collector-aws-cloud/issues/94).
+A finding that is downgraded below the severity allowlist is not
+pushed, so it waits for the scheduled reconcile. `CLOSED` and
+`SUPPRESSED` findings are not filtered by status and
 forward when they pass both gates.
 
 All three rules require a 12-digit AWS account ID and non-wildcard

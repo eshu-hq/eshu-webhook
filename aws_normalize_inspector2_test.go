@@ -189,6 +189,7 @@ func TestNormalizeAWSFreshnessInspector2Gating(t *testing.T) {
 	ec2 := `[{"id":"i-1","type":"AWS_EC2_INSTANCE"}]`
 	ecr := `[{"id":"arn:aws:ecr:us-east-1:123456789012:repository/app/sha256:abc","type":"AWS_ECR_CONTAINER_IMAGE"}]`
 	mixed := `[{"id":"ecr-1","type":"AWS_ECR_CONTAINER_IMAGE"},{"id":"i-7","type":"AWS_EC2_INSTANCE"}]`
+	blankIDAllowedType := `[{"id":"","type":"AWS_EC2_INSTANCE"},{"id":"ecr-1","type":"AWS_ECR_CONTAINER_IMAGE"}]`
 
 	cases := []struct {
 		name           string
@@ -208,6 +209,7 @@ func TestNormalizeAWSFreshnessInspector2Gating(t *testing.T) {
 		{name: "ecr-only ignored when allowlist is ec2 and lambda", severities: "", resourceTypes: "AWS_EC2_INSTANCE,AWS_LAMBDA_FUNCTION", payload: inspector2Event("CRITICAL", ecr, `[]`), wantReason: "inspector2_resource_type_filtered"},
 		{name: "severity gate runs before resource type gate", severities: "", resourceTypes: "AWS_EC2_INSTANCE", payload: inspector2Event("LOW", ecr, `[]`), wantReason: "inspector2_severity_filtered"},
 		{name: "mixed resources pass when any type allowed and primary is first allowed", severities: "", resourceTypes: "AWS_EC2_INSTANCE", payload: inspector2Event("HIGH", mixed, `[]`), wantResourceID: "i-7", wantResType: "AWS_EC2_INSTANCE"},
+		{name: "blank-id resource of an allowed type does not pass the gate", severities: "", resourceTypes: "AWS_EC2_INSTANCE", payload: inspector2Event("HIGH", blankIDAllowedType, `[]`), wantReason: "inspector2_resource_type_filtered"},
 		{name: "lowercase config values are accepted", severities: "high", resourceTypes: "aws_ec2_instance", payload: inspector2Event("HIGH", ec2, `[]`), wantResourceID: "i-1", wantResType: "AWS_EC2_INSTANCE"},
 	}
 	for _, tc := range cases {
