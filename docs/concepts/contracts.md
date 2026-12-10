@@ -60,6 +60,34 @@ facts, and anything the code doesn't map is turned away:
   scoped re-collection. Raw finding titles, descriptions, and
   action blobs are dropped. See [provider setup](../guides/seed.md)
   for EventBridge rule patterns.
+- AWS Inspector v2 (`source: "aws.inspector2"`, `detail-type:
+  "Inspector2 Finding"`, matched exactly) uses the same envelope
+  rules and normalizes to `kind: "config_change"`,
+  `service_kind: "inspector2"`. `account_id` and `region` come from
+  the EventBridge envelope, never from `detail.awsAccountId`;
+  `observed_at` is the envelope `time` (the detail timestamps are
+  not parsed). `finding_ids` is `[detail.findingArn]`;
+  `resource_ids` are the unique non-empty `detail.resources[].id`
+  values followed by the top-level `resources`, and the primary
+  `resource_id` / `resource_type` is the first `detail.resources`
+  entry that passes the resource-type gate, verbatim. A missing
+  `findingArn`, a `severity` outside `INFORMATIONAL`, `LOW`,
+  `MEDIUM`, `HIGH`, `CRITICAL`, `UNTRIAGED`, or no resource with
+  both an `id` and a `type` returns `422` `invalid_payload` and
+  nothing is sent to core. There is no status gate: `CLOSED` and
+  `SUPPRESSED` findings forward like `ACTIVE` ones, so core can
+  retract them.
+  Two edge gates run, severity first and then resource type, and a
+  well-formed delivery either gate drops is answered `202` with
+  `{"status":"ignored","decision":"ignored","reason":"..."}`, no
+  intake call, and `outcome="ignored"` in telemetry. Reasons are
+  `inspector2_severity_filtered` and
+  `inspector2_resource_type_filtered`. A finding whose severity is
+  downgraded below the allowlist is not pushed; it waits for the
+  scheduled reconcile. Gates are set with
+  `ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` and
+  `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` (see
+  [configuration](../reference/configuration.md)).
 - GCP: Pub/Sub push messages for Cloud Asset Inventory
   changes, checked with either a shared token (`Authorization:
   Bearer` or `X-Eshu-GCP-Freshness-Token`) or a Google-signed

@@ -27,7 +27,7 @@ filed at the incident intake. Rotating a secret? Rotate it
 at the provider and here together; we don't carry old and new
 side by side.
 
-## AWS EventBridge rules (GuardDuty and Security Hub)
+## AWS EventBridge rules (GuardDuty, Security Hub, Inspector v2)
 
 Point an EventBridge API Destination at `/webhooks/aws/eventbridge`
 (or `ESHU_AWS_FRESHNESS_PATH`) with an `Authorization: Bearer` header
@@ -51,7 +51,45 @@ Security Hub imported findings rule pattern:
 }
 ```
 
-Both rules require a 12-digit AWS account ID and non-wildcard
+Inspector v2 findings rule pattern:
+
+```json
+{
+  "source": ["aws.inspector2"],
+  "detail-type": ["Inspector2 Finding"]
+}
+```
+
+Filter at the rule too, so low-severity bursts (an ECR image build
+or a CVE database refresh can emit thousands of findings) never
+reach the API Destination. A pattern that matches the default
+gate, optionally limited to the resource types you collect:
+
+```json
+{
+  "source": ["aws.inspector2"],
+  "detail-type": ["Inspector2 Finding"],
+  "detail": {
+    "severity": ["CRITICAL", "HIGH"],
+    "resources": { "type": ["AWS_EC2_INSTANCE", "AWS_LAMBDA_FUNCTION"] }
+  }
+}
+```
+
+The edge applies the same gates again from
+`ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` (default
+`CRITICAL,HIGH`) and `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES`
+(default empty, meaning every type), and answers a dropped delivery
+`202` with reason `inspector2_severity_filtered` or
+`inspector2_resource_type_filtered`. Keep the resource-type list
+equal to the collector's `inspector2.findings.resource_types`: a
+type the collector does not scan triggers a re-collection that
+finds nothing. A finding that is downgraded below the severity
+allowlist is not pushed, so it waits for the scheduled reconcile.
+`CLOSED` and `SUPPRESSED` findings are not filtered by status and
+forward when they pass both gates.
+
+All three rules require a 12-digit AWS account ID and non-wildcard
 region, and forward only bounded trigger identity (`kind:
 "config_change"`, account, region, event ID, timestamp,
 `service_kind`, and up to 100 unique `finding_ids` and 100 unique

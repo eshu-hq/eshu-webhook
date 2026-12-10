@@ -23,7 +23,10 @@ type Config struct {
 	PagerDutySecret string
 	JiraSecret      string
 
-	AWSFreshnessToken         string
+	AWSFreshnessToken string
+	// AWSInspector2Gate is the edge severity and resource-type allowlist for
+	// Inspector v2 findings. The zero value is the default gate.
+	AWSInspector2Gate         AWSInspector2Gate
 	GCPFreshnessToken         string
 	GCPFreshnessOIDCAudience  string
 	GCPFreshnessOIDCAllowedSA string
@@ -63,7 +66,14 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	inspector2Gate, err := ParseAWSInspector2Gate(
+		getenv(envInspector2Severities), getenv(envInspector2ResourceTypes))
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
+		AWSInspector2Gate: inspector2Gate,
+
 		GitHubSecret:    strings.TrimSpace(getenv("ESHU_WEBHOOK_GITHUB_SECRET")),
 		GitLabToken:     strings.TrimSpace(getenv("ESHU_WEBHOOK_GITLAB_TOKEN")),
 		BitbucketSecret: strings.TrimSpace(getenv("ESHU_WEBHOOK_BITBUCKET_SECRET")),
