@@ -271,6 +271,106 @@ func TestNormalizePagerDutyAndJira(t *testing.T) {
 	}
 }
 
+func TestNormalizePagerDutyV3ExtractsEventDataID(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name           string
+		payload        string
+		wantEventKind  string
+		wantEventID    string
+		wantResourceID string
+	}{
+		{
+			name: "v3 incident.triggered",
+			payload: `{"event":{"id":"5ac64822-4adc-4fda-ade0-410becf0de4f",` +
+				`"event_type":"incident.triggered",` +
+				`"occurred_at":"2026-12-18T00:00:00Z",` +
+				`"data":{"id":"Q0SSTXKW80VKUL","service":{"id":"PSVC123"}}}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "5ac64822-4adc-4fda-ade0-410becf0de4f",
+			wantResourceID: "Q0SSTXKW80VKUL",
+		},
+		{
+			name: "v3 incident.acknowledged",
+			payload: `{"event":{"id":"evt-ack-1","event_type":"incident.acknowledged",` +
+				`"data":{"id":"Q0SSTXKW80VKUL"}}}`,
+			wantEventKind:  "incident.acknowledged",
+			wantEventID:    "evt-ack-1",
+			wantResourceID: "Q0SSTXKW80VKUL",
+		},
+		{
+			name: "v3 incident.resolved",
+			payload: `{"event":{"id":"evt-res-1","event_type":"incident.resolved",` +
+				`"data":{"id":"Q0SSTXKW80VKUL"}}}`,
+			wantEventKind:  "incident.resolved",
+			wantEventID:    "evt-res-1",
+			wantResourceID: "Q0SSTXKW80VKUL",
+		},
+		{
+			name: "v3 whitespace data.id falls back to trimmed html_url",
+			payload: `{"event":{"id":"evt-ws-1","event_type":"incident.triggered",` +
+				`"data":{"id":"   ","html_url":" https://example.pagerduty.com/incidents/PWS123 "}}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "evt-ws-1",
+			wantResourceID: "https://example.pagerduty.com/incidents/PWS123",
+		},
+		{
+			name: "v3 data falls back to html_url",
+			payload: `{"event":{"id":"evt-url-1","event_type":"incident.triggered",` +
+				`"data":{"html_url":"https://example.pagerduty.com/incidents/PABC123"}}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "evt-url-1",
+			wantResourceID: "https://example.pagerduty.com/incidents/PABC123",
+		},
+		{
+			name: "v3 data falls back to self",
+			payload: `{"event":{"id":"evt-self-1","event_type":"incident.triggered",` +
+				`"data":{"self":"https://api.pagerduty.com/incidents/PABC123"}}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "evt-self-1",
+			wantResourceID: "https://api.pagerduty.com/incidents/PABC123",
+		},
+		{
+			name:           "legacy top-level incident.id",
+			payload:        `{"event":{"id":"e1","event_type":"incident.triggered"},"incident":{"id":"i1"}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "e1",
+			wantResourceID: "i1",
+		},
+		{
+			name: "legacy messages[0].incident.id",
+			payload: `{"event":{"id":"e9","event_type":"incident.trigger"},` +
+				`"messages":[{"type":"incident.trigger","incident":{"id":"legacy-1"}}]}`,
+			wantEventKind:  "incident.trigger",
+			wantEventID:    "e9",
+			wantResourceID: "legacy-1",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			req, err := NormalizePagerDuty([]byte(tc.payload), "scope-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if req.Provider != "pagerduty" {
+				t.Fatalf("Provider = %q, want pagerduty", req.Provider)
+			}
+			if req.EventKind != tc.wantEventKind || req.EventID != tc.wantEventID ||
+				req.ResourceID != tc.wantResourceID {
+				t.Fatalf("kind/id/resource = %q/%q/%q, want %q/%q/%q",
+					req.EventKind, req.EventID, req.ResourceID,
+					tc.wantEventKind, tc.wantEventID, tc.wantResourceID)
+			}
+			if req.ScopeID != "scope-1" || req.ObservedAt == "" {
+				t.Fatalf("scope/observed = %q/%q, want scope-1/stamped", req.ScopeID, req.ObservedAt)
+			}
+		})
+	}
+}
+
 func TestNormalizeAWSFreshness(t *testing.T) {
 	t.Parallel()
 
