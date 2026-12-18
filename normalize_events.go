@@ -70,23 +70,48 @@ func NormalizeGitHubActions(event string, deliveryID string, payload []byte) (Ac
 }
 
 // NormalizePagerDuty converts a verified PagerDuty webhook into an incident
-// intake request scoped to the operator-configured scope.
+// intake request scoped to the operator-configured scope. It reads the
+// Webhooks v3 shape first (event.event_type, event.id, event.data.id with
+// the same html_url/self fallbacks core's incident parser uses) and falls
+// back to the legacy v2 identity (top-level incident.id,
+// messages[0].incident.id).
 func NormalizePagerDuty(payload []byte, scopeID string) (IncidentIntakeRequest, error) {
 	var event struct {
 		Event struct {
 			ID   string `json:"id"`
 			Type string `json:"event_type"`
+			Data struct {
+				ID      string `json:"id"`
+				HTMLURL string `json:"html_url"`
+				Self    string `json:"self"`
+			} `json:"data"`
 		} `json:"event"`
 		Incident struct {
 			ID    string `json:"id"`
 			Title string `json:"title"`
 		} `json:"incident"`
+		Messages []struct {
+			Incident struct {
+				ID string `json:"id"`
+			} `json:"incident"`
+		} `json:"messages"`
 	}
 	if err := decodePayload(payload, &event); err != nil {
 		return IncidentIntakeRequest{}, err
 	}
+	var firstMessageIncidentID string
+	if len(event.Messages) > 0 {
+		firstMessageIncidentID = event.Messages[0].Incident.ID
+	}
+	resourceID := firstNonEmpty(
+		event.Event.Data.ID,
+		event.Event.Data.HTMLURL,
+		event.Event.Data.Self,
+		event.Incident.ID,
+		firstMessageIncidentID,
+	)
 	return newIncidentRequest("pagerduty", event.Event.Type, firstNonEmpty(event.Event.ID, event.Incident.ID),
-		scopeID, event.Incident.ID)
+		scopeID, resourceID)
 }
 
 // NormalizeJira converts a verified Jira webhook into an incident intake
