@@ -308,6 +308,14 @@ func TestNormalizePagerDutyV3ExtractsEventDataID(t *testing.T) {
 			wantResourceID: "Q0SSTXKW80VKUL",
 		},
 		{
+			name: "v3 whitespace data.id falls back to trimmed html_url",
+			payload: `{"event":{"id":"evt-ws-1","event_type":"incident.triggered",` +
+				`"data":{"id":"   ","html_url":" https://example.pagerduty.com/incidents/PWS123 "}}}`,
+			wantEventKind:  "incident.triggered",
+			wantEventID:    "evt-ws-1",
+			wantResourceID: "https://example.pagerduty.com/incidents/PWS123",
+		},
+		{
 			name: "v3 data falls back to html_url",
 			payload: `{"event":{"id":"evt-url-1","event_type":"incident.triggered",` +
 				`"data":{"html_url":"https://example.pagerduty.com/incidents/PABC123"}}}`,

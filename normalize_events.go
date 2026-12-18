@@ -104,13 +104,14 @@ func NormalizePagerDuty(payload []byte, scopeID string) (IncidentIntakeRequest, 
 		firstMessageIncidentID = event.Messages[0].Incident.ID
 	}
 	resourceID := firstNonEmpty(
-		event.Event.Data.ID,
-		event.Event.Data.HTMLURL,
-		event.Event.Data.Self,
-		event.Incident.ID,
-		firstMessageIncidentID,
+		strings.TrimSpace(event.Event.Data.ID),
+		strings.TrimSpace(event.Event.Data.HTMLURL),
+		strings.TrimSpace(event.Event.Data.Self),
+		strings.TrimSpace(event.Incident.ID),
+		strings.TrimSpace(firstMessageIncidentID),
 	)
-	return newIncidentRequest("pagerduty", event.Event.Type, firstNonEmpty(event.Event.ID, event.Incident.ID),
+	return newIncidentRequest("pagerduty", strings.TrimSpace(event.Event.Type),
+		firstNonEmpty(strings.TrimSpace(event.Event.ID), strings.TrimSpace(event.Incident.ID)),
 		scopeID, resourceID)
 }
 
