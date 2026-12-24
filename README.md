@@ -12,14 +12,33 @@ whatever happens after that is core's business.
 
 ```mermaid
 flowchart LR
-  P[Providers<br/>GitHub, GitLab, Bitbucket,<br/>PagerDuty, Jira, AWS, GCP] -->|signed delivery| W[eshu-webhook<br/>this repo]
-  W -->|POST /api/v1/webhook/intake/*| C[Eshu core<br/>intake API]
-  C --> T[Core records<br/>the trigger]
+  P["Providers<br/>GitHub, GitLab, Bitbucket,<br/>PagerDuty, Jira, AWS, GCP"] -->|"signed delivery"| W["eshu-webhook<br/>this repo"]
+  W -->|"POST /api/v1/webhook/intake/*"| C["Eshu core<br/>intake API"]
+  C --> T["Core records<br/>the trigger"]
 ```
 
 In words: a provider sends a signed delivery here, we check and
 rewrite it, then post it to core's intake API. There's deliberately
 no arrow from webhooks to facts. This service only passes triggers.
+
+## How the five platform services fit together
+
+`eshu-webhook` is the inbound webhook edge in front of Eshu core. The
+wider platform splits webhook verification, run coordination,
+single-call collector execution, paginated scanner binaries, and
+experimental batching across five services around core:
+
+```mermaid
+flowchart LR
+    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(pre-release HTTP service)<br/>verifies & normalizes triggers"]
+    WH -->|"POST /api/v1/webhook/intake/*"| CORE["Eshu core<br/>(intake API, reducer,<br/>graph & built-in host)"]
+    WF["eshu-workflow<br/>(pre-release: coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(pre-release standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
+    EH -->|"commit results & complete claim"| WF
+    WF -.->|"claim & run coordination"| CORE
+    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(pre-release CLI binaries)<br/>4 short-lived scanner programs"]
+    SW -->|"stdout result pages"| CORE
+    ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
+```
 
 ## When you'd use it, and when you wouldn't
 
@@ -37,7 +56,7 @@ because it'd have nowhere to hand deliveries.
 
 Set at least one provider secret, freshness token, or GCP Pub/Sub OIDC
 pair (`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` + `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`),
-plus the intake URL and token together (full list in the configuration doc), then:
+plus the intake URL and token together (full list in [docs/configuration.md](docs/configuration.md)), then:
 
 ```bash
 go run ./cmd/webhook
@@ -51,8 +70,8 @@ won't take traffic. That's on purpose.
 
 ## Supported core versions
 
-The satellite and core ship separately. Core owns the intake API; the
-satellite emits one wire version of it.
+This service and Eshu core ship separately. Core owns the intake API;
+this service emits one wire version of it.
 
 - Intake API version: `v1` (`api_version` on every submission; core accepts
   absent or `v1` and rejects anything else with `unsupported_api_version`).
@@ -70,7 +89,7 @@ satellite emits one wire version of it.
 - No tagged core release carries the intake host yet (core tags end at
   `v0.0.3-pre-release-18`). Until one does, the pair is stated as core
   commits; replace them with release tags once core publishes one.
-- This pair is a read of the wire contract and git history, not an end to end
+- This pair is a read of the wire contract and git history, not an end-to-end
   run against every build in the range. The deployed proof is tracked on
   eshu-hq/eshu#8876.
 
@@ -80,7 +99,7 @@ Native GCP Pub/Sub push subscriptions can authenticate directly with a
 Google-signed OIDC ID token (`Authorization: Bearer <jwt>`) when both
 `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` and `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`
 are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
-[configuration](docs/reference/configuration.md)).
+[configuration](docs/configuration.md)).
 
 - **Capability tier (`partial` / offline-proven)**: RS256/ES256 signature
   verification against JWKS, key caching and rotation handling, issuer
@@ -99,17 +118,19 @@ are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
 
 | Doc | What's in it |
 |---|---|
-| [docs/README.md](docs/README.md) | Documentation index: start here |
-| [docs/getting-started/README.md](docs/getting-started/README.md) | Run it locally and see health answer |
-| [docs/guides/](docs/guides/README.md) | Operate, troubleshoot, provider setup, and release |
-| [docs/concepts/](docs/concepts/README.md) | The delivery contract and boundaries |
-| [docs/reference/configuration.md](docs/reference/configuration.md) | Every environment variable, the signature checks, and secret handling |
-| [docs/architecture/README.md](docs/architecture/README.md) | Where this service sits in Eshu |
-| [docs/diagrams/README.md](docs/diagrams/README.md) | Every diagram, with captions and text versions |
-| [docs/decisions/README.md](docs/decisions/README.md) | Architecture decision records |
-| [docs/contributing/README.md](docs/contributing/README.md) | Local checks before a pull request |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Local checks and CI lanes |
-| [SECURITY.md](SECURITY.md) | How to report a problem |
+| [docs/README.md](docs/README.md) | Documentation index |
+| [docs/getting-started.md](docs/getting-started.md) | Run locally and verify `/healthz` and `/readyz` |
+| [docs/configuration.md](docs/configuration.md) | Every environment variable, signature check, OIDC rule, and AWS EventBridge pattern |
+| [docs/contracts.md](docs/contracts.md) | Supported webhook events, normalization rules, and core version compatibility |
+| [docs/boundaries.md](docs/boundaries.md) | What this service depends on and what stays in Eshu core |
+| [docs/architecture.md](docs/architecture.md) | How the listener, verifiers, and intake client sit in Eshu |
+| [docs/diagrams.md](docs/diagrams.md) | Delivery overview and request sequence diagrams with text versions |
+| [docs/operate.md](docs/operate.md) | Container image, health endpoints, Prometheus metrics, and JSON logs |
+| [docs/troubleshoot.md](docs/troubleshoot.md) | Readiness checks and log `reason` values |
+| [docs/release.md](docs/release.md) | GHCR image publishing and intake wire-version checks |
+| [docs/contributing.md](docs/contributing.md) | Quick local check commands before opening a pull request |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Local checks, CI lanes, and coverage floor rules |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 
 A few terms, since the docs use them a lot: a delivery is one webhook
 HTTP request, intake is core's API that receives checked deliveries,
@@ -131,7 +152,7 @@ and a trigger is the record core makes after accepting one.
 
 Go `1.26.12` (pinned in `go.mod`, standard library only). Run
 `make ci` for lint, tests, and the race suite with its coverage
-floor. Details sit in [contributing](docs/contributing/README.md).
+floor. Details sit in [contributing](docs/contributing.md).
 
 ## Contributing, security, license
 

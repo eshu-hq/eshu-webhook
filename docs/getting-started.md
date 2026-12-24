@@ -6,7 +6,9 @@ for.
 
 ## What you need first
 
-- At least one provider secret or freshness token.
+- At least one provider secret, freshness token, or complete GCP
+  Pub/Sub OIDC pair (`ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` and
+  `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA`).
 - The intake URL and token, set together. Without both the
   process refuses to start, because it would have nowhere to
   hand deliveries.
@@ -28,11 +30,10 @@ purpose.
 
 ## Next steps
 
-- Add another provider by setting its secret or token and
+- Add another provider by setting its secret, token, or OIDC pair and
   pointing that provider at the matching path; see
-  [configuration](../reference/configuration.md).
-- Read the [delivery contract](../concepts/contracts.md) for
-  which events become triggers.
-- See [provider setup](../guides/seed.md) for pointing
-  providers at this service. There's no seed step here; that
-  guide explains what stands in its place.
+  [configuration](configuration.md).
+- Read the [delivery contract](contracts.md) for which events become
+  triggers.
+- See [operate](operate.md) for building the container image and
+  checking metrics and logs.

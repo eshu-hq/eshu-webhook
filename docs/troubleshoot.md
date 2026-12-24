@@ -19,7 +19,7 @@ If `/readyz` is fine, read the `reason` field in the logs:
 - `oversized_body`: raise `ESHU_WEBHOOK_MAX_BODY_BYTES`, or
   find out why deliveries grew.
 - `unsupported_event`: the provider sent an event we don't
-  map. See the list in [contracts](../concepts/contracts.md).
+  map. See the list in [contracts](contracts.md).
 - `delivery_conflict` (`409`): core already has this
   delivery. Usually a retry of one that actually landed.
 - `intake_failed` (`502`): the hand-off to core failed. Note
@@ -30,11 +30,12 @@ If `/readyz` is fine, read the `reason` field in the logs:
 Reasons worth knowing also include `accepted`, `ping`,
 `invalid_payload`, `inspector2_severity_filtered`, and
 `inspector2_resource_type_filtered`. The last two are `202`
-`ignored` answers: the Inspector v2 edge gate dropped a valid
-finding on purpose (see [provider setup](seed.md)).
+`ignored` answers: the Inspector v2 filter dropped a valid
+finding on purpose (see
+[configuration](configuration.md#aws-eventbridge-rules-guardduty-security-hub-inspector-v2)).
 
 Startup failures almost always mean configuration: no provider
-secret or token set, or only one of the intake URL and token.
-The process refuses to start rather than run half-configured.
+secret, token, or OIDC pair set, or only one of the intake URL and
+token. The process refuses to start rather than run half-configured.
 Double-check names in
-[configuration](../reference/configuration.md).
+[configuration](configuration.md).

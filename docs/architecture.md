@@ -12,9 +12,9 @@ everything downstream. Collectors do the reading once core
 decides a refresh is due.
 
 The overview and sequence diagrams, with captions and text
-versions, live in [diagrams](../diagrams/README.md). The
-[top-level README](../../README.md) keeps one overview
-diagram for quick reading.
+versions, live in [diagrams](diagrams.md). The
+[top-level README](../README.md) keeps the delivery overview
+and the five-service platform pipeline diagram.
 
 ## Shape of the service
 
@@ -27,7 +27,7 @@ diagram for quick reading.
 - Standard library only, Go `1.26.12` pinned in `go.mod`
   (module `github.com/eshu-hq/eshu-webhook`).
 - No storage of any kind. See
-  [boundaries](../concepts/boundaries.md).
+  [boundaries](boundaries.md).
 
 ## Related repos
 

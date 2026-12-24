@@ -7,7 +7,8 @@ publish that tag, all through
 anything you'd rather not have move under you.
 
 If a release changes the intake wire version, the supported
-core range in [contracts](../concepts/contracts.md) has to
+core range in [contracts](contracts.md) and the top-level
+[README](../README.md#supported-core-versions) has to
 move in the same change. That range currently reads: Eshu
 `main` from `50ba1f2a70` (2026-10-30, the first build with
 the `webhook-intake` host) through `d2eca4fb01` (2026-11-01,
@@ -17,4 +18,4 @@ the host at that check; core tags ended at
 `v1` string.
 
 Run `make ci` before you tag; see
-[contributing](../contributing/README.md).
+[contributing](contributing.md).

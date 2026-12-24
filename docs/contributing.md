@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for helping. Read [CONTRIBUTING.md](../../CONTRIBUTING.md)
-before opening a pull request; this page is the short
-version so you can get your local checks green first.
+Read [CONTRIBUTING.md](../CONTRIBUTING.md) before opening a pull
+request; this page is the quick reference so you can get your local
+checks green first.
 
 Go version is pinned in `go.mod` (`go 1.26.12`, module
 `github.com/eshu-hq/eshu-webhook`, standard library only).
@@ -22,6 +22,6 @@ the tests beside `gcp_normalize.go` before touching that
 path.
 
 Report security problems as described in
-[SECURITY.md](../../SECURITY.md), not as a public issue.
+[SECURITY.md](../SECURITY.md), not as a public issue.
 Source files carry `SPDX-License-Identifier: MIT`; there's
 no separate LICENSE file in this tree.

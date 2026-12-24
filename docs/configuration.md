@@ -2,6 +2,8 @@
 
 Everything comes from the environment. There are no flags and no
 config file, and `config.go` is where every name below is read.
+Shared-secret comparisons live in `signature.go`, and GCP Pub/Sub push
+OIDC verification lives in `oidc.go` and `oidc_jwks.go`.
 
 Two rules before the table: at least one provider secret, freshness
 token, or complete GCP Pub/Sub OIDC pair
@@ -95,6 +97,56 @@ deliveries fail closed with `401`.
 | `ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` | `CRITICAL,HIGH` | Inspector v2 severities forwarded to core; others get `202` `inspector2_severity_filtered`. Values: `INFORMATIONAL`, `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`, `UNTRIAGED`. Entries are trimmed, case-insensitive, and deduplicated; a blank entry or an invalid value stops startup |
 | `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` | empty (all) | Inspector v2 resource types forwarded to core; a finding with none of them gets `202` `inspector2_resource_type_filtered`. Empty passes every type, including Azure and GCP resources (forwarded with `id` and `type` unchanged apart from trimmed surrounding whitespace, and the AWS envelope's account and region). A non-empty list accepts only the four AWS types, so it excludes Azure and GCP findings; set all four for AWS-only pushes. Values: `AWS_EC2_INSTANCE`, `AWS_ECR_CONTAINER_IMAGE`, `AWS_ECR_REPOSITORY`, `AWS_LAMBDA_FUNCTION`. Match the collector's `inspector2.findings.resource_types`. Entries are trimmed, case-insensitive, and deduplicated; a blank entry or an invalid value stops startup |
 
+## AWS EventBridge rules (GuardDuty, Security Hub, Inspector v2)
+
+Point an EventBridge API Destination at `/webhooks/aws/eventbridge`
+(or `ESHU_AWS_FRESHNESS_PATH`) with an `Authorization: Bearer` header
+matching `ESHU_AWS_FRESHNESS_TOKEN`.
+
+GuardDuty findings rule pattern:
+
+```json
+{
+  "source": ["aws.guardduty"],
+  "detail-type": ["GuardDuty Finding"]
+}
+```
+
+Security Hub imported findings rule pattern:
+
+```json
+{
+  "source": ["aws.securityhub"],
+  "detail-type": ["Security Hub Findings - Imported"]
+}
+```
+
+Inspector v2 findings rule pattern (filter at the rule too so
+low-severity bursts from ECR builds or CVE database refreshes do not
+flood the API Destination):
+
+```json
+{
+  "source": ["aws.inspector2"],
+  "detail-type": ["Inspector2 Finding"],
+  "detail": {
+    "severity": ["CRITICAL", "HIGH"],
+    "resources": { "type": ["AWS_EC2_INSTANCE", "AWS_LAMBDA_FUNCTION"] }
+  }
+}
+```
+
+Drop or adjust `detail.resources` to match
+`ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` and the AWS cloud
+collector's `inspector2.findings.resource_types` (introduced in
+[eshu-hq/eshu-collector-aws-cloud#94](https://github.com/eshu-hq/eshu-collector-aws-cloud/issues/94)).
+All three rules require a 12-digit AWS account ID and non-wildcard
+region, and forward only bounded trigger identity (`kind:
+"config_change"`, account, region, event ID, timestamp, `service_kind`,
+and up to 100 unique `finding_ids` and 100 unique affected
+`resource_ids`) to core's `/api/v1/webhook/intake/aws` endpoint.
+Finding payloads are never stored here.
+
 ## The incident providers need a scope
 
 PagerDuty and Jira events get stamped with a scope id before they
@@ -118,6 +170,6 @@ export ESHU_WEBHOOK_INTAKE_TOKEN='the token core expects'
 go run ./cmd/webhook
 ```
 
-Add another provider by setting its secret or token and pointing
-that provider at the matching path above. Providers you don't
+Add another provider by setting its secret, token, or OIDC pair and
+pointing that provider at the matching path above. Providers you don't
 configure stay off.
