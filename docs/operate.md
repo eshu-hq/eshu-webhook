@@ -9,7 +9,7 @@ docker build -t eshu-webhook .
 You get one static binary, `/usr/local/bin/webhook`, on a
 distroless base, running as user `65532`. It needs no volumes
 and runs no migrations. Give it the environment from
-[configuration](../reference/configuration.md) and it listens
+[configuration](configuration.md) and it listens
 on `:8080` unless you say otherwise.
 
 One exposure note: only send the provider webhook paths
@@ -43,5 +43,5 @@ requests) the bounded `auth_path` (`shared_token`, `oidc`, or
 OIDC claim, or a signature.
 
 The diagrams for this flow live in
-[diagrams](../diagrams/README.md). When delivery reasons point
+[diagrams](diagrams.md). When delivery reasons point
 at a fault, go to [troubleshoot](troubleshoot.md).

@@ -1,10 +1,10 @@
 # Diagrams
 
-Every diagram for `eshu-webhook` lives here, each with a
+Every service diagram for `eshu-webhook` lives here, each with a
 caption and a text version you can read without rendering.
 Other pages link here instead of copying diagrams. The
-[top-level README](../../README.md) keeps the first overview
-only.
+[top-level README](../README.md) keeps the delivery overview
+and the five-service platform pipeline diagram.
 
 ## Overview: providers to core
 
@@ -15,13 +15,13 @@ facts, and that's a design rule.
 
 ```mermaid
 flowchart LR
-  P[Providers<br/>GitHub, GitLab, Bitbucket,<br/>PagerDuty, Jira, AWS, GCP] -->|signed delivery| W[eshu-webhook<br/>this repo]
-  W -->|POST /api/v1/webhook/intake/*<br/>with a Bearer [REDACTED]| C[Eshu core<br/>intake API]
-  C --> T[Core records<br/>the trigger]
+  P["Providers<br/>GitHub, GitLab, Bitbucket,<br/>PagerDuty, Jira, AWS, GCP"] -->|"signed delivery"| W["eshu-webhook<br/>this repo"]
+  W -->|"POST /api/v1/webhook/intake/*<br/>(intake bearer token)"| C["Eshu core<br/>intake API"]
+  C --> T["Core records<br/>the trigger"]
 ```
 
 Text version: Providers → (signed delivery) → eshu-webhook →
-(POST /api/v1/webhook/intake/* with a Bearer [REDACTED]) → Eshu
+(POST /api/v1/webhook/intake/* with the intake bearer token) → Eshu
 core intake API → core records the trigger.
 
 ## One delivery, start to finish
@@ -42,7 +42,7 @@ sequenceDiagram
   else event isn't one we map
     W-->>P: 422
   else verified and mapped
-    W->>C: POST intake form with Bearer [REDACTED]
+    W->>C: POST intake form with intake bearer token
     alt core accepts the work
       C-->>W: accepted
       W-->>P: 202
@@ -61,6 +61,6 @@ body within the cap, check the signature or token (a bad
 check gets `401` and stops), then rewrite known events into
 the intake form. Unknown events get `422`, and so does a
 verified delivery we can't rewrite. We post the form to core
-with a Bearer [REDACTED] and core's answer decides the final
+with the intake bearer token and core's answer decides the final
 status: `202` accepted, `409` conflicting delivery, `502`
 hand-off failed.

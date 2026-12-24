@@ -7,7 +7,7 @@ sits at the edge: it proves a delivery really came from the
 named provider, rewrites it into core's intake form, and
 submits it.
 
-See [diagrams](../diagrams/README.md) for the overview and
+See [diagrams](diagrams.md) for the overview and
 the one-delivery sequence, with captions and text versions.
 
 ## One delivery, start to finish
@@ -21,7 +21,7 @@ In prose: we read the body within the cap, check the
 signature or token (a bad check gets `401` and stops), then
 rewrite known events into the intake form. Unknown events
 get `422`, and so does a verified delivery we can't rewrite.
-We post the form to core with a Bearer [REDACTED] and core's
+We post the form to core with the configured intake bearer token and core's
 answer decides the final status: `202` for accepted work,
 `409` for a conflicting delivery, `502` when the hand-off
 itself fails.
@@ -43,9 +43,9 @@ facts, and anything the code doesn't map is turned away:
 - Bitbucket: `repo:push` and `pullrequest:fulfilled`.
 - PagerDuty and Jira: incident-style events, sent to the
   incident intake. Each needs its configured scope id (see
-  [configuration](../reference/configuration.md)).
+  [configuration](configuration.md)).
 - AWS: EventBridge freshness deliveries, checked with a
-  Bearer [REDACTED] Generic EventBridge events keep their
+  bearer token (`ESHU_AWS_FRESHNESS_TOKEN`). Generic EventBridge events keep their
   `source` as `service_kind` and extract `detail.resourceId`
   (falling back to `resources[0]`). GuardDuty
   (`source: "aws.guardduty"`, `detail-type: "GuardDuty Finding"`)
@@ -58,7 +58,7 @@ facts, and anything the code doesn't map is turned away:
   entries per slice, 4096 bytes per entry; exceeding bounds
   returns `422`) and primary `resource_id` / `resource_type` for
   scoped re-collection. Raw finding titles, descriptions, and
-  action blobs are dropped. See [provider setup](../guides/seed.md)
+  action blobs are dropped. See [configuration](configuration.md#aws-eventbridge-rules-guardduty-security-hub-inspector-v2)
   for EventBridge rule patterns.
 - AWS Inspector v2 (`source: "aws.inspector2"`, `detail-type:
   "Inspector2 Finding"`, matched exactly) uses the same envelope
@@ -87,8 +87,8 @@ facts, and anything the code doesn't map is turned away:
   nothing is sent to core. There is no status gate: `CLOSED` and
   `SUPPRESSED` findings forward like `ACTIVE` ones, so core can
   retract them.
-  Two edge gates run, severity first and then resource type, and a
-  well-formed delivery either gate drops is answered `202` with
+  Two inbound filters run, severity first and then resource type, and a
+  well-formed delivery either filter drops is answered `202` with
   `{"status":"ignored","decision":"ignored","reason":"..."}`, no
   intake call, and `outcome="ignored"` in telemetry. Reasons are
   `inspector2_severity_filtered` and
@@ -100,10 +100,10 @@ facts, and anything the code doesn't map is turned away:
   (`AWS_EC2_INSTANCE`, `AWS_ECR_CONTAINER_IMAGE`,
   `AWS_ECR_REPOSITORY`, `AWS_LAMBDA_FUNCTION`). A finding whose severity is
   downgraded below the allowlist is not pushed; it waits for the
-  scheduled reconcile. Gates are set with
+  scheduled reconcile. Filters are set with
   `ESHU_AWS_FRESHNESS_INSPECTOR2_SEVERITIES` and
   `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` (see
-  [configuration](../reference/configuration.md)).
+  [configuration](configuration.md)).
 - GCP: Pub/Sub push messages for Cloud Asset Inventory
   changes, checked with either a shared token (`Authorization:
   Bearer` or `X-Eshu-GCP-Freshness-Token`) or a Google-signed
@@ -125,13 +125,13 @@ intake API version `v1`.
 
 ## Which core versions we speak to
 
-The supported core range comes from the wire check recorded
-in the prior README: Eshu `main` from `50ba1f2a70`
-(2026-10-30, the first build with the `webhook-intake` host)
-through `d2eca4fb01` (2026-11-01, the newest build checked).
-No tagged core release carried the host at that check. Core
-tags ended at `v0.0.3-pre-release-18`. If you change the
-wire version, change this range in the same change.
-`compatibility_test.go` pins the `v1` string.
+The supported core range matches the wire compatibility check recorded
+in the top-level [README](../README.md#supported-core-versions): Eshu
+`main` from `50ba1f2a70` (2026-10-30, the first build with the
+`webhook-intake` host) through `d2eca4fb01` (2026-11-01, the newest
+build checked). No tagged core release carried the host at that check.
+Core tags ended at `v0.0.3-pre-release-18`. If you change the wire
+version, change this range in the same change. `compatibility_test.go`
+pins the `v1` string.
 
 For the package-level summary see `doc.go`.
