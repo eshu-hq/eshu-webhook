@@ -159,5 +159,5 @@ floor. Details sit in [contributing](docs/contributing.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 Report security problems as described in [SECURITY.md](SECURITY.md),
 not as a public issue. Source files carry
-`SPDX-License-Identifier: MIT`. There's no separate LICENSE file in
-this tree.
+`SPDX-License-Identifier: MIT`. The license is MIT; see
+[LICENSE](LICENSE).

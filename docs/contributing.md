@@ -23,5 +23,5 @@ path.
 
 Report security problems as described in
 [SECURITY.md](../SECURITY.md), not as a public issue.
-Source files carry `SPDX-License-Identifier: MIT`; there's
-no separate LICENSE file in this tree.
+Source files carry `SPDX-License-Identifier: MIT`. The license is
+MIT; see [LICENSE](../LICENSE).
