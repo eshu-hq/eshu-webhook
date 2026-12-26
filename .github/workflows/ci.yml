@@ -64,7 +64,7 @@
 #   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
 #   eshu-hq/.github v2                   4d01ab90baf5dd77c21cc1ee6bdf701332613449
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
-#   golangci-lint v2.12.2 (config in .golangci.yml)
+#   golangci-lint v2.13.0 (config in .golangci.yml)
 #   govulncheck v1.9.0, run with -scan package (Go 1.26 SSA-safe)
 #   gosec v2.30.0 (newer than the reusable default v2.27.1)
 #   actionlint 1.7.12 (tarball, sha256-checked upstream)
@@ -168,7 +168,7 @@ jobs:
       # Pin every tool the retired lanes pinned. Reusable defaults float
       # across tags, and this move must neither downgrade nor silently
       # upgrade a scanner.
-      golangci-lint-version: v2.12.2
+      golangci-lint-version: v2.13.0
       govulncheck-version: v1.9.0
       gosec-version: v2.30.0
       actionlint-version: 1.7.12
