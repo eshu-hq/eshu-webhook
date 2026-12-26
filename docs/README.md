@@ -6,23 +6,18 @@ webhook deliveries, normalizes them into Eshu core's intake shape, and
 submits them. It stores nothing and never writes facts; core records a
 trigger from what it accepts.
 
-If you're running it for the first time, start with
-[getting-started.md](getting-started.md) and
-[configuration.md](configuration.md). If you're on call, jump straight
-to [operate.md](operate.md) and [troubleshoot.md](troubleshoot.md).
+If you are setting up the service for the first time, start with
+[Configuration](configuration.md). If you are on call, jump to
+[Operate](operate.md).
 
-| Page | What's in it |
-|---|---|
-| [Getting started](getting-started.md) | Run locally with environment variables and check `/healthz` and `/readyz` |
-| [Configuration](configuration.md) | Every environment variable, signature check, GCP OIDC setting, and AWS EventBridge rule pattern |
-| [Delivery contract](contracts.md) | Accepted events per provider, normalization rules, and supported core versions |
-| [Boundaries](boundaries.md) | What this service depends on and what stays in Eshu core |
-| [Architecture](architecture.md) | Internal file layout and how `eshu-webhook` sits in Eshu |
-| [Diagrams](diagrams.md) | Delivery overview and per-request sequence diagrams, with text versions |
-| [Operate](operate.md) | Container image, ingress exposure, health endpoints, metrics, and JSON logs |
-| [Troubleshoot](troubleshoot.md) | Readiness checks and log `reason` field meanings |
-| [Release](release.md) | GHCR image publishing and intake wire-version checks |
-| [Contributing](contributing.md) | Local `make` targets before opening a pull request |
+| Page | What is in it |
+| --- | --- |
+| [Architecture](architecture.md) | Place in Eshu, service shape, boundaries, and delivery/sequence diagrams |
+| [Configuration](configuration.md) | Local quick start, every environment variable, signature checks, GCP Pub/Sub OIDC, and AWS EventBridge rules |
+| [Delivery contract](contracts.md) | Accepted events per provider, normalization rules, intake routes, and supported core versions |
+| [Operate](operate.md) | Container image, ingress exposure, health endpoints, metrics, JSON logs, troubleshooting, and GHCR releases |
+| [Contributing](../CONTRIBUTING.md) | Local `make` targets, CI lanes, fixtures, and coverage floor |
+| [Security](../SECURITY.md) | Supported versions and private vulnerability reporting |
 
 A delivery is one webhook HTTP request. Intake is core's API that
 receives checked deliveries. A trigger is the record core makes after

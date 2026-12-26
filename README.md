@@ -116,21 +116,15 @@ are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
 
 ## Documentation
 
-| Doc | What's in it |
-|---|---|
+| Doc | What is in it |
+| --- | --- |
 | [docs/README.md](docs/README.md) | Documentation index |
-| [docs/getting-started.md](docs/getting-started.md) | Run locally and verify `/healthz` and `/readyz` |
-| [docs/configuration.md](docs/configuration.md) | Every environment variable, signature check, OIDC rule, and AWS EventBridge pattern |
-| [docs/contracts.md](docs/contracts.md) | Supported webhook events, normalization rules, and core version compatibility |
-| [docs/boundaries.md](docs/boundaries.md) | What this service depends on and what stays in Eshu core |
-| [docs/architecture.md](docs/architecture.md) | How the listener, verifiers, and intake client sit in Eshu |
-| [docs/diagrams.md](docs/diagrams.md) | Delivery overview and request sequence diagrams with text versions |
-| [docs/operate.md](docs/operate.md) | Container image, health endpoints, Prometheus metrics, and JSON logs |
-| [docs/troubleshoot.md](docs/troubleshoot.md) | Readiness checks and log `reason` values |
-| [docs/release.md](docs/release.md) | GHCR image publishing and intake wire-version checks |
-| [docs/contributing.md](docs/contributing.md) | Quick local check commands before opening a pull request |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Local checks, CI lanes, and coverage floor rules |
-| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+| [docs/architecture.md](docs/architecture.md) | Place in Eshu, service shape, boundaries, and delivery/sequence diagrams |
+| [docs/configuration.md](docs/configuration.md) | Local quick start, every environment variable, signature checks, GCP Pub/Sub OIDC, and AWS EventBridge rules |
+| [docs/contracts.md](docs/contracts.md) | Accepted events per provider, normalization rules, intake routes, and supported core versions |
+| [docs/operate.md](docs/operate.md) | Container image, health endpoints, Prometheus metrics, JSON logs, troubleshooting, and GHCR releases |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Local `make` targets, CI lanes, fixtures, and coverage floor rules |
+| [SECURITY.md](SECURITY.md) | Supported versions and how to report a vulnerability |
 
 A few terms, since the docs use them a lot: a delivery is one webhook
 HTTP request, intake is core's API that receives checked deliveries,
@@ -152,7 +146,7 @@ and a trigger is the record core makes after accepting one.
 
 Go `1.26.12` (pinned in `go.mod`, standard library only). Run
 `make ci` for lint, tests, and the race suite with its coverage
-floor. Details sit in [contributing](docs/contributing.md).
+floor. Details sit in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contributing, security, license
 
