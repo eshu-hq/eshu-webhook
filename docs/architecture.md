@@ -2,8 +2,8 @@
 
 ## Place in Eshu
 
-`eshu-webhook` is an edge service in front of Eshu core. It does not
-replace the webhook handling in core yet (status: pre-release).
+`eshu-webhook` is the standalone webhook ingress service deployed in
+front of Eshu core in `eshu-deploy` deployments.
 Providers (GitHub, GitLab, Bitbucket, PagerDuty, Jira, AWS, and GCP)
 send signed deliveries here; this service verifies and normalizes them,
 then posts them to core's intake API. Core records the trigger and owns

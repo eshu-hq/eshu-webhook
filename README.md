@@ -1,7 +1,8 @@
 # eshu-webhook
 
-Status: pre-release. It doesn't replace the webhook handling in Eshu
-core yet.
+`eshu-webhook` is the standalone webhook ingress service deployed
+alongside Eshu core in live
+[`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) deployments.
 
 Here's the short version: providers like GitHub send webhooks when
 something changes. This small HTTP service checks that a delivery
@@ -30,12 +31,12 @@ experimental batching across five services around core:
 
 ```mermaid
 flowchart LR
-    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(pre-release HTTP service)<br/>verifies & normalizes triggers"]
+    PROV["External Providers<br/>(GitHub, GitLab, AWS, GCP,<br/>Jira, PagerDuty, Bitbucket)"] -->|"signed webhooks"| WH["eshu-webhook<br/>(HTTP service)<br/>verifies & normalizes triggers"]
     WH -->|"POST /api/v1/webhook/intake/*"| CORE["Eshu core<br/>(intake API, reducer,<br/>graph & built-in host)"]
-    WF["eshu-workflow<br/>(pre-release: coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(pre-release standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
+    WF["eshu-workflow<br/>(coordinator + claim-plane)<br/>plans runs & leases work claims"] -->|"leased claims"| EH["eshu-extension-host<br/>(standalone host)<br/>runs single-call collector-sdk/v1alpha1"]
     EH -->|"commit results & complete claim"| WF
     WF -.->|"claim & run coordination"| CORE
-    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(pre-release CLI binaries)<br/>4 short-lived scanner programs"]
+    CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(CLI binaries)<br/>4 short-lived scanner programs"]
     SW -->|"stdout result pages"| CORE
     ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
@@ -86,12 +87,13 @@ this service emits one wire version of it.
   `go/internal/webhook/intake/api.go` and the `webhook-intake` host are
   unchanged on the wire since `39289ff019` (the only non-comment change is an
   import path). Raise this line when a newer core build is checked.
-- No tagged core release carries the intake host yet (core tags end at
-  `v0.0.3-pre-release-18`). Until one does, the pair is stated as core
-  commits; replace them with release tags once core publishes one.
-- This pair is a read of the wire contract and git history, not an end-to-end
-  run against every build in the range. The deployed proof is tracked on
-  eshu-hq/eshu#8876.
+- Deployment packaging: `eshu-webhook` is packaged alongside Eshu core in
+  [`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) over the `v1`
+  intake contract. The supported range above is stated as core commits
+  because no tagged core release carries the intake host yet (matching
+  [docs/contracts.md](docs/contracts.md) and [docs/operate.md](docs/operate.md));
+  update it whenever the intake wire contract changes or a tagged core
+  release ships the intake host.
 
 ## GCP Pub/Sub push OIDC and capability tier
 
@@ -139,7 +141,7 @@ and a trigger is the record core makes after accepting one.
   decides a refresh is due. Nothing here calls them directly.
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy): Helm charts and
   Compose files for running the stack.
-- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md) and the 31-repo
+- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md) and the
   [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
 
 ## Development
