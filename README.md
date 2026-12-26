@@ -87,9 +87,13 @@ this service emits one wire version of it.
   `go/internal/webhook/intake/api.go` and the `webhook-intake` host are
   unchanged on the wire since `39289ff019` (the only non-comment change is an
   import path). Raise this line when a newer core build is checked.
-- Live deployment: `eshu-webhook` is deployed alongside Eshu core in
-  `eshu-deploy` over the `v1` intake contract. Update the
-  supported range above whenever the intake wire contract changes.
+- Deployment packaging: `eshu-webhook` is packaged alongside Eshu core in
+  [`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) over the `v1`
+  intake contract. The supported range above is stated as core commits
+  because no tagged core release carries the intake host yet (matching
+  [docs/contracts.md](docs/contracts.md) and [docs/operate.md](docs/operate.md));
+  update it whenever the intake wire contract changes or a tagged core
+  release ships the intake host.
 
 ## GCP Pub/Sub push OIDC and capability tier
 
