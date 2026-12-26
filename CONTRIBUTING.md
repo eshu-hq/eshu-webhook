@@ -4,7 +4,7 @@
 
 Go is pinned in `go.mod` (`go 1.26.12`, module
 `github.com/eshu-hq/eshu-webhook`, standard library only). Local checks
-require `go`, `golangci-lint` v2.12.2, and `git`:
+require `go`, `golangci-lint` v2.13.0, and `git`:
 
 ```bash
 make ci     # lint + test + race, with the coverage floor

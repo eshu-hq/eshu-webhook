@@ -14,7 +14,7 @@
 # proven by that repo's own selftest and are not reseeded here.
 #
 # Usage: bash scripts/webhook-seed-matrix.sh
-# Needs: go (version in go.mod), golangci-lint v2.12.2, git, find, awk.
+# Needs: go (version in go.mod), golangci-lint v2.13.0, git, find, awk.
 # Every seed file starts with zz_seed_ and is removed on every exit path;
 # the run fails if `git status --porcelain` differs from the start.
 set -euo pipefail
