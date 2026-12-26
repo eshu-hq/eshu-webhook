@@ -110,7 +110,7 @@ If neither is configured, GCP deliveries fail closed with `401`.
   recorded `testdata/gcp/` fixtures.
 - **What is not yet proven**: live Pub/Sub push delivery from GCP
   against `https://www.googleapis.com/oauth2/v3/certs` on a deployed
-  environment (never routed on QA under `eshu-hq/eshu#8876`). Reaching
+  environment (not yet verified against a live GCP deployment). Reaching
   `implemented` requires an operator-run live GCP Pub/Sub push delivery
   proof.
 
