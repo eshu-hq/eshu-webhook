@@ -1,21 +1,22 @@
 # Operate eshu-webhook
 
-## The image
+## Container image and ingress
+
+Build the image locally with:
 
 ```bash
 docker build -t eshu-webhook .
 ```
 
-You get one static binary, `/usr/local/bin/webhook`, on a
-distroless base, running as user `65532`. It needs no volumes
-and runs no migrations. Give it the environment from
-[configuration](configuration.md) and it listens
-on `:8080` unless you say otherwise.
+The image contains one static binary, `/usr/local/bin/webhook`, on a
+distroless base running as user `65532`. It requires no volumes and
+runs no migrations. Supply environment variables from
+[Configuration](configuration.md); the server listens on `:8080` by
+default.
 
-One exposure note: only send the provider webhook paths
-through a public entry point. Scrape `/metrics` inside the
-cluster, because it shares the same listener as everything
-else.
+Route only provider webhook paths through a public ingress. Scrape
+`/metrics` (and probe `/healthz` and `/readyz`) inside the cluster,
+because they share the same listener.
 
 ## Health, metrics, and logs
 
@@ -25,23 +26,86 @@ curl http://127.0.0.1:8080/readyz    # core /healthz also answers
 curl http://127.0.0.1:8080/metrics   # request counts and timing
 ```
 
-`/readyz` reports not-ready when core can't be reached. A copy
-that can't hand work to core shouldn't get traffic, so that's
-by design, not a bug to work around.
+`/readyz` reports not-ready whenever core cannot be reached. An
+instance that cannot forward work to core should not receive traffic.
 
-Metrics come out as Prometheus text `0.0.4`:
-`eshu_webhook_requests_total` (counter, labels `provider`,
-`outcome`, `reason`) and
-`eshu_webhook_request_duration_seconds` (histogram, label
-`provider`). Health and metrics paths aren't counted.
+Metrics use Prometheus text format `0.0.4`:
 
-Logs are one JSON record per provider request on stderr, with
+- `eshu_webhook_requests_total` (counter; labels `provider`, `outcome`,
+  `reason`)
+- `eshu_webhook_request_duration_seconds` (histogram; label `provider`)
+
+Health and metrics endpoints are excluded from request counters.
+
+Logs are one JSON record per provider request on stderr with fields
 `route`, `provider`, `method`, `status`, `outcome`, `reason`,
-`delivery_id`, `duration_ms`, and (for authenticated/attempted GCP
-requests) the bounded `auth_path` (`shared_token`, `oidc`, or
-`none`). Log lines never carry the body, a secret, a token, an
-OIDC claim, or a signature.
+`delivery_id`, `duration_ms`, and (for authenticated or attempted GCP
+requests) the bounded `auth_path` (`shared_token`, `oidc`, or `none`).
+Log lines never include the body, a secret, a token, an OIDC claim, or
+a signature.
 
-The diagrams for this flow live in
-[diagrams](diagrams.md). When delivery reasons point
-at a fault, go to [troubleshoot](troubleshoot.md).
+See [Architecture diagrams](architecture.md#diagrams) for the full
+request flow.
+
+## Troubleshooting
+
+Start with `/readyz`. If providers report failures and `/readyz` fails
+too, the fault is core or the network path to core rather than webhook
+signatures.
+
+If `/readyz` is healthy, inspect the `reason` field in the JSON logs:
+
+- `bad_signature` or `bad_token`: the secret or token here disagrees
+  with the provider. Check which side rotated last.
+- `bad_oidc_token`: GCP Pub/Sub push OIDC verification failed. Confirm
+  `ESHU_GCP_FRESHNESS_OIDC_AUDIENCE` matches the subscription's
+  `--push-auth-token-audience` exactly,
+  `ESHU_GCP_FRESHNESS_OIDC_ALLOWED_SA` matches the push service-account
+  email, the token is not expired, and the pod can reach
+  `https://www.googleapis.com/oauth2/v3/certs` over HTTPS.
+- `oversized_body`: raise `ESHU_WEBHOOK_MAX_BODY_BYTES`, or investigate
+  why deliveries exceeded the cap.
+- `unsupported_event`: the provider sent an event this service does not
+  map. Check the accepted list in [Delivery contract](contracts.md).
+- `delivery_conflict` (`409`): core already recorded this delivery,
+  typically a provider retry of a delivery that succeeded.
+- `intake_failed` (`502`): the hand-off to core failed. GitHub does not
+  automatically retry failed deliveries, so a `502` must be redelivered
+  manually from GitHub's delivery log.
+
+Other expected or diagnostic `reason` values include `accepted`,
+`ping`, `invalid_payload`, `inspector2_severity_filtered`, and
+`inspector2_resource_type_filtered`. The last two are `202` `ignored`
+responses where the Inspector v2 edge filter intentionally dropped a
+valid finding (see
+[AWS EventBridge rules](configuration.md#aws-eventbridge-rules-guardduty-security-hub-inspector-v2)).
+
+Startup failures almost always come from configuration: no provider
+secret, token, or OIDC pair set, or only one of
+`ESHU_WEBHOOK_INTAKE_URL` and `ESHU_WEBHOOK_INTAKE_TOKEN` configured.
+The process refuses to start half-configured; verify variable names in
+[Configuration](configuration.md).
+
+## Releases
+
+Pushes to `main` publish `:main`, `:latest`, and `:sha-<full-sha>`
+images to GHCR, and version-tag pushes publish that tag through
+`.github/workflows/image-publish.yml`. Pin images by digest where
+reproducibility matters.
+
+If a release changes the intake wire version, update the supported core
+range in [Delivery contract](contracts.md#supported-core-versions) and
+the [top-level README](../README.md#supported-core-versions) in the
+same change. That range currently covers Eshu `main` from `50ba1f2a70`
+(2026-10-30, first build with the `webhook-intake` host) through
+`d2eca4fb01` (2026-11-01, newest build checked; no tagged core release
+carried the host at that check and core tags ended at
+`v0.0.3-pre-release-18`). `compatibility_test.go` pins the `v1` string.
+
+Run `make ci` before tagging.
+
+## Contributing
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for local `make` targets, CI
+lanes, recorded `testdata/gcp/` fixtures, and coverage floor rules.
+Report vulnerabilities through [SECURITY.md](../SECURITY.md).
