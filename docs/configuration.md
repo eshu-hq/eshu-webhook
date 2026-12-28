@@ -172,8 +172,7 @@ flood the API Destination):
 
 Drop or adjust `detail.resources` to match
 `ESHU_AWS_FRESHNESS_INSPECTOR2_RESOURCE_TYPES` and the AWS cloud
-collector's `inspector2.findings.resource_types` (introduced in
-[eshu-hq/eshu-collector-aws-cloud#94](https://github.com/eshu-hq/eshu-collector-aws-cloud/issues/94)).
+collector's `inspector2.findings.resource_types` setting.
 All three rules require a 12-digit AWS account ID and non-wildcard
 region, and forward only bounded trigger identity (`kind:
 "config_change"`, account, region, event ID, timestamp, `service_kind`,

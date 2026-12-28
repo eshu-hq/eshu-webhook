@@ -121,13 +121,25 @@ Every submission carries intake API version `v1`.
 
 ## Supported core versions
 
-The supported core range matches the wire compatibility check recorded
-in the [top-level README](../README.md#supported-core-versions): Eshu
-`main` from `50ba1f2a70` (2026-10-30, the first build with the
-`webhook-intake` host) through `d2eca4fb01` (2026-11-01, the newest
-build checked). No tagged core release carried the host at that check;
-core tags ended at `v0.0.3-pre-release-18`. If you change the wire
-version, update this range in the same change. `compatibility_test.go`
-pins the `v1` string.
+`eshu-webhook` and Eshu core ship separately over intake API version `v1`
+(`api_version` on every submission; core accepts absent or `v1` and
+rejects anything else with `unsupported_api_version`).
+`compatibility_test.go` pins this exact string on the wire for every
+intake family.
+
+- Oldest supported core build: Eshu `main` at `50ba1f2a70` (2026-10-30),
+  the first commit carrying the `webhook-intake` host serving the `v1`
+  API. The `v1` intake API package itself first appeared at
+  `39289ff019` (2026-10-28), which has no standalone host.
+- Newest checked core build: Eshu `main` at `d2eca4fb01` (2026-11-01).
+  The `v1` wire code in `go/internal/webhook/intake/api.go` and the
+  `webhook-intake` host are unchanged on the wire since `39289ff019`.
+  Raise this line when a newer core build is checked.
+- Deployment packaging: `eshu-webhook` is packaged alongside Eshu core
+  in [`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) over the
+  `v1` intake contract.
+
+Update this section whenever the intake wire version or supported core
+baseline changes.
 
 For the Go package summary, see `doc.go`.

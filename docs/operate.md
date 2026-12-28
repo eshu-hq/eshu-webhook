@@ -94,13 +94,8 @@ images to GHCR, and version-tag pushes publish that tag through
 reproducibility matters.
 
 If a release changes the intake wire version, update the supported core
-range in [Delivery contract](contracts.md#supported-core-versions) and
-the [top-level README](../README.md#supported-core-versions) in the
-same change. That range currently covers Eshu `main` from `50ba1f2a70`
-(2026-10-30, first build with the `webhook-intake` host) through
-`d2eca4fb01` (2026-11-01, newest build checked; no tagged core release
-carried the host at that check and core tags ended at
-`v0.0.3-pre-release-18`). `compatibility_test.go` pins the `v1` string.
+range in [Delivery contract](contracts.md#supported-core-versions) in
+the same change. `compatibility_test.go` pins the `v1` string.
 
 Run `make ci` before tagging.
 
