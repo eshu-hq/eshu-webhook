@@ -22,12 +22,12 @@ In words: a provider sends a signed delivery here, we check and
 rewrite it, then post it to core's intake API. There's deliberately
 no arrow from webhooks to facts. This service only passes triggers.
 
-## How the five platform services fit together
+## How the platform services fit together
 
 `eshu-webhook` is the inbound webhook edge in front of Eshu core. The
 wider platform splits webhook verification, run coordination,
-single-call collector execution, paginated scanner binaries, and
-experimental batching across five services around core:
+single-call collector execution, and paginated scanner binaries across
+four services around core:
 
 ```mermaid
 flowchart LR
@@ -38,7 +38,6 @@ flowchart LR
     WF -.->|"claim & run coordination"| CORE
     CORE -->|"paginated collector-sdk/v1alpha3<br/>(via core extension host)"| SW["eshu-scanner-worker<br/>(CLI binaries)<br/>4 short-lived scanner programs"]
     SW -->|"stdout result pages"| CORE
-    ING["eshu-ingester<br/>(experimental scaffold)<br/>in-memory batcher prototype"] -.->|"planned intake step,<br/>not wired in production"| CORE
 ```
 
 ## When you'd use it, and when you wouldn't
@@ -71,29 +70,13 @@ won't take traffic. That's on purpose.
 
 ## Supported core versions
 
-This service and Eshu core ship separately. Core owns the intake API;
-this service emits one wire version of it.
+This service and Eshu core ship separately over the `v1` intake API.
+See [Delivery contract: Supported core versions](docs/contracts.md#supported-core-versions)
+for the canonical version policy.
 
-- Intake API version: `v1` (`api_version` on every submission; core accepts
-  absent or `v1` and rejects anything else with `unsupported_api_version`).
-  `compatibility_test.go` asserts this exact string on the wire for every
-  intake family, so changing it fails a test before it fails in production.
-- Oldest supported core build: Eshu `main` at `50ba1f2a70` (2026-10-30), the
-  first commit that carries the `webhook-intake` host serving the v1 API. The
-  v1 intake API package itself first appeared at `39289ff019` (2026-10-28),
-  which has no standalone host.
-- Newest supported core build: Eshu `main` at `d2eca4fb01` (2026-11-01), the
-  newest build checked. The v1 wire code in
-  `go/internal/webhook/intake/api.go` and the `webhook-intake` host are
-  unchanged on the wire since `39289ff019` (the only non-comment change is an
-  import path). Raise this line when a newer core build is checked.
-- Deployment packaging: `eshu-webhook` is packaged alongside Eshu core in
-  [`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) over the `v1`
-  intake contract. The supported range above is stated as core commits
-  because no tagged core release carries the intake host yet (matching
-  [docs/contracts.md](docs/contracts.md) and [docs/operate.md](docs/operate.md));
-  update it whenever the intake wire contract changes or a tagged core
-  release ships the intake host.
+- Intake API version: `v1` (`compatibility_test.go` pins this on every intake family).
+- Oldest supported core build: Eshu `main` at `50ba1f2a70` (2026-10-30).
+- Newest supported core build: Eshu `main` at `d2eca4fb01` (2026-11-01).
 
 ## GCP Pub/Sub push OIDC and capability tier
 
@@ -112,8 +95,8 @@ are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
   local JWKS test server and recorded `testdata/gcp/` fixtures.
 - **Live gap (`fixture_only` for live GCP Pub/Sub)**: live delivery from
   Google Cloud Pub/Sub against `https://www.googleapis.com/oauth2/v3/certs`
-  on a deployed stack is not proven here (the route was not routed on QA
-  under `eshu-hq/eshu#8876`). Promoting to `implemented` requires an
+  on a deployed stack is not proven here (the route was not exposed on QA
+  during offline verification). Promoting to `implemented` requires an
   operator-run live GCP Pub/Sub push delivery proof.
 
 ## Documentation

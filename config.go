@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultMaxBodyBytes bounds one provider delivery body: exactly 1 MiB,
-// matching the core intake contract (#9377).
+// matching the core intake contract.
 const DefaultMaxBodyBytes = int64(1 << 20)
 
 // Config is the satellite's operator configuration. Every secret is read

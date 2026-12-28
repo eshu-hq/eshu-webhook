@@ -20,7 +20,7 @@ import (
 const APIVersionV1 = "v1"
 
 // IntakeRoutes pins the versioned core intake route spellings the satellite
-// may call (#9377). A drift here breaks every submission while looking
+// may call. A drift here breaks every submission while looking
 // healthy locally, so compatibility_test.go pins each spelling.
 var IntakeRoutes = map[string]string{
 	"repository": "/api/v1/webhook/intake/repository",
@@ -172,7 +172,7 @@ func DuplicateCount(receipt Receipt) int {
 }
 
 // IntakeClient posts normalized triggers to core's authenticated versioned
-// intake API (#9377). It performs zero SQL: on the intake path the satellite
+// intake API. It performs zero SQL: on the intake path the satellite
 // is a verifier/normalizer only, and core retains durable trigger storage
 // and lifecycle.
 type IntakeClient struct {
