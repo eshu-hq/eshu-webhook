@@ -108,6 +108,8 @@ are configured, either alone or alongside `ESHU_GCP_FRESHNESS_TOKEN` (see
 | [docs/configuration.md](docs/configuration.md) | Local quick start, every environment variable, signature checks, GCP Pub/Sub OIDC, and AWS EventBridge rules |
 | [docs/contracts.md](docs/contracts.md) | Accepted events per provider, normalization rules, intake routes, and supported core versions |
 | [docs/operate.md](docs/operate.md) | Container image, health endpoints, Prometheus metrics, JSON logs, troubleshooting, and GHCR releases |
+| [docs/reference/telemetry.md](docs/reference/telemetry.md) | Prometheus metrics, `/healthz`/`/readyz`/`/metrics`, W3C trace propagation, canonical JSON logs, and redaction guarantees |
+| [docs/decisions/ADR-0001-stdlib-trace-propagation.md](docs/decisions/ADR-0001-stdlib-trace-propagation.md) | ADR for stdlib-only W3C trace propagation and canonical logging |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local `make` targets, CI lanes, fixtures, and coverage floor rules |
 | [SECURITY.md](SECURITY.md) | Supported versions and how to report a vulnerability |
 

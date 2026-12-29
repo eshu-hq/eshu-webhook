@@ -5,7 +5,6 @@ package webhook
 
 import (
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -77,7 +76,7 @@ func TestTelemetryHandlerPanicIsCountedThenRepanics(t *testing.T) {
 		handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/webhooks/github", nil))
 	}()
 
-	o.wantLog(map[string]any{"level": "ERROR", "outcome": "failed", "reason": "panic", "status": float64(500)})
+	o.wantLog(map[string]any{"severity_text": "ERROR", "severity_number": float64(17), "outcome": "failed", "reason": "panic", "status": float64(500)})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="failed",reason="panic"} 1`)
 }
 
@@ -171,7 +170,7 @@ func TestTelemetryConcurrentRequestsAreCountedExactly(t *testing.T) {
 	t.Parallel()
 
 	o := newObserved(t, nil)
-	o.srv.WithLogger(slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	o.srv.WithLogger(NewJSONLogger(io.Discard))
 	const workers, each = 16, 25
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {

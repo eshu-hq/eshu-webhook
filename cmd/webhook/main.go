@@ -5,7 +5,6 @@ package main
 
 import (
 	"fmt"
-	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -29,7 +28,7 @@ func run(getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
-	server.WithLogger(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	server.WithLogger(webhook.NewJSONLogger(os.Stderr))
 	return newHTTPServer(cfg.ListenAddr, server.Mux()).ListenAndServe()
 }
 

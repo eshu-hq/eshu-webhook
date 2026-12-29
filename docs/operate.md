@@ -37,15 +37,25 @@ Metrics use Prometheus text format `0.0.4`:
 
 Health and metrics endpoints are excluded from request counters.
 
-Logs are one JSON record per provider request on stderr with fields
-`route`, `provider`, `method`, `status`, `outcome`, `reason`,
-`delivery_id`, `duration_ms`, and (for authenticated or attempted GCP
-requests) the bounded `auth_path` (`shared_token`, `oidc`, or `none`).
-Log lines never include the body, a secret, a token, an OIDC claim, or
-a signature.
+Logs are one canonical Eshu JSON record per provider request on stderr
+(`timestamp`, `severity_text`, `severity_number`, `message`,
+`service_name`, `service_namespace`, `component`, `runtime_role`,
+`trace_id`, `span_id`) plus request fields `route`, `provider`,
+`method`, `status`, `outcome`, `reason`, `delivery_id`, `duration_ms`,
+and (for authenticated or attempted GCP requests) the bounded
+`auth_path` (`shared_token`, `oidc`, or `none`). Inbound W3C
+`traceparent`/`tracestate` headers are validated (or minted fresh when
+absent/invalid) and forwarded as a child span to core intake, never to
+external endpoints such as Google's JWKS URL. Log lines never include
+the body, a secret, a token, an OIDC claim, a signature, or raw
+`tracestate`.
 
-See [Architecture diagrams](architecture.md#diagrams) for the full
-request flow.
+See [Telemetry reference](reference/telemetry.md) for the complete
+metrics, tracing, log schema, and redaction contract (and
+[ADR-0001](decisions/ADR-0001-stdlib-trace-propagation.md) for the
+stdlib zero-dependency boundary rationale), and
+[Architecture diagrams](architecture.md#diagrams) for the full request
+flow.
 
 ## Troubleshooting
 

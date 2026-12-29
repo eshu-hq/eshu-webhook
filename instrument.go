@@ -110,13 +110,16 @@ func noteBody(w http.ResponseWriter, body []byte) {
 	}
 }
 
-// instrument wraps one provider handler with request telemetry: it times
-// the call, then emits one structured log record and updates the
-// requests_total and request_duration_seconds series. A panicking handler is
-// counted as failed/panic and the panic is re-raised for net/http.
+// instrument wraps one provider handler with W3C trace context extraction
+// and request telemetry: it attaches a validated or newly generated W3C trace
+// context to r.Context(), times the call, then emits one structured log
+// record and updates the requests_total and request_duration_seconds series.
+// A panicking handler is counted as failed/panic and the panic is re-raised
+// for net/http.
 func (s *Server) instrument(provider string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
+		r = r.WithContext(WithTraceContext(r.Context(), extractOrNewTraceContext(r)))
 		rec := &requestRecorder{ResponseWriter: w}
 		defer func() {
 			panicked := recover()
@@ -189,14 +192,7 @@ func classify(provider string, status int, explicit string) (outcome, reason str
 // machine reason, delivery id, duration, and (when set) closed auth_path. It
 // carries no body, header value other than the delivery id, or credential.
 func (s *Server) logRequest(r *http.Request, provider string, status int, outcome, reason, authPath string, body []byte, elapsed time.Duration) {
-	level := slog.LevelInfo
-	switch outcome {
-	case outcomeRejected:
-		level = slog.LevelWarn
-	case outcomeFailed:
-		level = slog.LevelError
-	}
-	attrs := []slog.Attr{
+	args := []any{
 		slog.String("route", r.URL.Path),
 		slog.String("provider", provider),
 		slog.String("method", r.Method),
@@ -207,9 +203,16 @@ func (s *Server) logRequest(r *http.Request, provider string, status int, outcom
 		slog.Float64("duration_ms", float64(elapsed)/float64(time.Millisecond)),
 	}
 	if authPath != "" {
-		attrs = append(attrs, slog.String("auth_path", authPath))
+		args = append(args, slog.String("auth_path", authPath))
 	}
-	s.logger.LogAttrs(r.Context(), level, "webhook request", attrs...)
+	switch outcome {
+	case outcomeRejected:
+		s.logger.WarnContext(r.Context(), "webhook request", args...)
+	case outcomeFailed:
+		s.logger.ErrorContext(r.Context(), "webhook request", args...)
+	default:
+		s.logger.InfoContext(r.Context(), "webhook request", args...)
+	}
 }
 
 // loggedDeliveryID returns the provider delivery id, or the content-hash
