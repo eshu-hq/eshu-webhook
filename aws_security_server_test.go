@@ -122,11 +122,12 @@ func TestServerAWSSecurityEventBridgeHTTPAndTelemetry(t *testing.T) {
 				t.Fatalf("intake calls = %d, want 0", len(o.core.submitted))
 			}
 			o.wantLog(map[string]any{
-				"level":    "WARN",
-				"provider": "aws",
-				"status":   float64(422),
-				"outcome":  "rejected",
-				"reason":   "invalid_payload",
+				"severity_text":   "WARN",
+				"severity_number": float64(13),
+				"provider":        "aws",
+				"status":          float64(422),
+				"outcome":         "rejected",
+				"reason":          "invalid_payload",
 			})
 			o.wantSeries(`eshu_webhook_requests_total{provider="aws",outcome="rejected",reason="invalid_payload"} 1`)
 			if strings.Contains(o.logs.String(), "LEAK-SENTINEL") {

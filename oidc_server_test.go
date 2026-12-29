@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -40,7 +39,7 @@ func serveGCPWithOIDC(t *testing.T, mutate func(*Config), verifier GCPPushOIDCVe
 		srv.WithGCPPushOIDCVerifier(verifier)
 	}
 	logs := &bytes.Buffer{}
-	srv.WithLogger(slog.New(slog.NewJSONHandler(logs, nil)))
+	srv.WithLogger(NewJSONLogger(logs))
 	return srv, stub, logs
 }
 

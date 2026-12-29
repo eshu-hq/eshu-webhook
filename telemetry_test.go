@@ -6,11 +6,11 @@ package webhook
 import (
 	"bytes"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // observed bundles a server whose log output is captured and whose stub
@@ -31,7 +31,7 @@ func newObserved(t *testing.T, mutate func(*Config)) *observed {
 	}
 	srv, stub := serveMux(t, cfg)
 	logs := &bytes.Buffer{}
-	srv.WithLogger(slog.New(slog.NewJSONHandler(logs, nil)))
+	srv.WithLogger(NewJSONLogger(logs))
 	return &observed{t: t, srv: srv, core: stub, logs: logs}
 }
 
@@ -85,8 +85,31 @@ func (o *observed) wantLog(want map[string]any) {
 			o.t.Fatalf("log %q = %v (%T), want %v\nrecord: %v", key, got, got, value, line)
 		}
 	}
-	if line["msg"] != "webhook request" {
-		o.t.Fatalf("log msg = %v, want %q", line["msg"], "webhook request")
+	if line["message"] != "webhook request" {
+		o.t.Fatalf("log message = %v, want %q", line["message"], "webhook request")
+	}
+	ts, _ := line["timestamp"].(string)
+	if _, err := time.Parse(time.RFC3339Nano, ts); err != nil {
+		o.t.Fatalf("log timestamp = %q, want RFC3339Nano: %v", ts, err)
+	}
+	for k, v := range map[string]any{
+		"service_name":      "eshu-webhook",
+		"service_namespace": "eshu",
+		"component":         "webhook",
+		"runtime_role":      "edge",
+	} {
+		if line[k] != v {
+			o.t.Fatalf("log %q = %v, want %v", k, line[k], v)
+		}
+	}
+	if _, ok := line["severity_number"].(float64); !ok {
+		o.t.Fatalf("log record missing severity_number: %v", line)
+	}
+	if traceID, _ := line["trace_id"].(string); !isNonZeroLowerHex(traceID, traceIDHexLen) {
+		o.t.Fatalf("log trace_id = %q, want valid 32-hex trace id", traceID)
+	}
+	if spanID, _ := line["span_id"].(string); !isNonZeroLowerHex(spanID, spanIDHexLen) {
+		o.t.Fatalf("log span_id = %q, want valid 16-hex span id", spanID)
 	}
 	if _, ok := line["duration_ms"]; !ok {
 		o.t.Fatalf("log record missing duration_ms: %v", line)
@@ -111,13 +134,14 @@ func TestTelemetryAcceptedDelivery(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":       "INFO",
-		"route":       "/webhooks/github",
-		"provider":    "github",
-		"status":      float64(202),
-		"outcome":     "accepted",
-		"reason":      "accepted",
-		"delivery_id": "d-ok",
+		"severity_text":   "INFO",
+		"severity_number": float64(9),
+		"route":           "/webhooks/github",
+		"provider":        "github",
+		"status":          float64(202),
+		"outcome":         "accepted",
+		"reason":          "accepted",
+		"delivery_id":     "d-ok",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="accepted",reason="accepted"} 1`)
 	o.wantSeries(`eshu_webhook_request_duration_seconds_count{provider="github"} 1`)
@@ -134,12 +158,13 @@ func TestTelemetryBadSignature(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":       "WARN",
-		"provider":    "github",
-		"status":      float64(401),
-		"outcome":     "rejected",
-		"reason":      "bad_signature",
-		"delivery_id": "d-bad",
+		"severity_text":   "WARN",
+		"severity_number": float64(13),
+		"provider":        "github",
+		"status":          float64(401),
+		"outcome":         "rejected",
+		"reason":          "bad_signature",
+		"delivery_id":     "d-bad",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="rejected",reason="bad_signature"} 1`)
 	if len(o.core.submitted) != 0 {
@@ -174,11 +199,12 @@ func TestTelemetryOversizedBody(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":    "WARN",
-		"provider": "github",
-		"status":   float64(413),
-		"outcome":  "rejected",
-		"reason":   "oversized_body",
+		"severity_text":   "WARN",
+		"severity_number": float64(13),
+		"provider":        "github",
+		"status":          float64(413),
+		"outcome":         "rejected",
+		"reason":          "oversized_body",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="rejected",reason="oversized_body"} 1`)
 }
@@ -193,11 +219,12 @@ func TestTelemetryUnknownEvent(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":       "WARN",
-		"status":      float64(422),
-		"outcome":     "rejected",
-		"reason":      "unsupported_event",
-		"delivery_id": "d-star",
+		"severity_text":   "WARN",
+		"severity_number": float64(13),
+		"status":          float64(422),
+		"outcome":         "rejected",
+		"reason":          "unsupported_event",
+		"delivery_id":     "d-star",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="rejected",reason="unsupported_event"} 1`)
 }
@@ -226,7 +253,7 @@ func TestTelemetryIntakeFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := &bytes.Buffer{}
-	srv.WithLogger(slog.New(slog.NewJSONHandler(logs, nil)))
+	srv.WithLogger(NewJSONLogger(logs))
 	o := &observed{t: t, srv: srv, core: &stubCore{t: t}, logs: logs}
 
 	rec := o.do(githubRequest("gh-secret", "push", "d-502", githubPushPayload))
@@ -235,11 +262,12 @@ func TestTelemetryIntakeFailure(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":    "ERROR",
-		"status":   float64(502),
-		"outcome":  "failed",
-		"reason":   "intake_failed",
-		"provider": "github",
+		"severity_text":   "ERROR",
+		"severity_number": float64(17),
+		"status":          float64(502),
+		"outcome":         "failed",
+		"reason":          "intake_failed",
+		"provider":        "github",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="failed",reason="intake_failed"} 1`)
 }
@@ -369,11 +397,12 @@ func TestTelemetrySignedPingIsIgnoredNotAccepted(t *testing.T) {
 	}
 
 	o.wantLog(map[string]any{
-		"level":       "INFO",
-		"status":      float64(202),
-		"outcome":     "ignored",
-		"reason":      "ping",
-		"delivery_id": "d-ping",
+		"severity_text":   "INFO",
+		"severity_number": float64(9),
+		"status":          float64(202),
+		"outcome":         "ignored",
+		"reason":          "ping",
+		"delivery_id":     "d-ping",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="github",outcome="ignored",reason="ping"} 1`)
 	if len(o.core.submitted) != 0 {

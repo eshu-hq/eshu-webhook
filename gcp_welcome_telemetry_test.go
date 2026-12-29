@@ -25,10 +25,11 @@ func TestTelemetryGCPWelcomeIsIgnoredNotRejected(t *testing.T) {
 		t.Fatalf("status = %d, want 202", rec.Code)
 	}
 	o.wantLog(map[string]any{
-		"level":   "INFO",
-		"status":  float64(202),
-		"outcome": "ignored",
-		"reason":  "welcome_message",
+		"severity_text":   "INFO",
+		"severity_number": float64(9),
+		"status":          float64(202),
+		"outcome":         "ignored",
+		"reason":          "welcome_message",
 	})
 	o.wantSeries(`eshu_webhook_requests_total{provider="gcp",outcome="ignored",reason="welcome_message"} 1`)
 	if len(o.core.submitted) != 0 {

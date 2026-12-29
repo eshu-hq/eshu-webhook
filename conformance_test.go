@@ -23,14 +23,22 @@ type stubCore struct {
 }
 
 type stubSubmission struct {
-	route string
-	auth  string
-	body  []byte
+	route       string
+	auth        string
+	traceparent string
+	tracestate  string
+	body        []byte
 }
 
 func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	s.submitted = append(s.submitted, stubSubmission{route: r.URL.Path, auth: r.Header.Get("Authorization"), body: body})
+	s.submitted = append(s.submitted, stubSubmission{
+		route:       r.URL.Path,
+		auth:        r.Header.Get("Authorization"),
+		traceparent: r.Header.Get(HeaderTraceparent),
+		tracestate:  r.Header.Get(HeaderTracestate),
+		body:        body,
+	})
 	w.Header().Set("Content-Type", "application/json")
 	if s.conflict {
 		w.WriteHeader(http.StatusConflict)

@@ -222,6 +222,7 @@ func (c *IntakeClient) Submit(ctx context.Context, route string, request any) (R
 	}
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Authorization", "Bearer "+c.token)
+	injectTraceHeaders(ctx, httpRequest.Header)
 	// #nosec G107, G704 -- the request URL is the operator-configured
 	// intake base URL (validated to http(s) scheme plus host at
 	// construction) joined with a pinned route constant; no delivery
