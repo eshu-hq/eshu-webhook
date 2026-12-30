@@ -17,10 +17,10 @@ import (
 const (
 	ciWorkflowPath = ".github/workflows/ci.yml"
 
-	// wantUses is the pinned reusable: the v2 merge commit, never the tag.
-	// Tests that reason about reusable behavior derive from this pin, so a
-	// pin move must be re-verified against the new body.
-	wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449"
+	// wantUses is the pinned reusable: the v3 commit SHA (with docs-check),
+	// never a mutable tag. Tests that reason about reusable behavior derive
+	// from this pin, so a pin move must be re-verified against the new body.
+	wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055"
 )
 
 var (
@@ -99,7 +99,7 @@ func (w ciWorkflow) job(t *testing.T, name string) string {
 }
 
 // TestCIWorkflowIsThinCallerOfPinnedReusable keeps the lane bodies upstream:
-// the caller holds exactly its five jobs, `lanes` calls the SHA-pinned v2
+// the caller holds exactly its five jobs, `lanes` calls the SHA-pinned v3
 // reusable, and the tag rides only as a trailing comment.
 func TestCIWorkflowIsThinCallerOfPinnedReusable(t *testing.T) {
 	t.Parallel()
@@ -119,8 +119,8 @@ func TestCIWorkflowIsThinCallerOfPinnedReusable(t *testing.T) {
 	if uses := field(lanes, "uses"); uses != wantUses {
 		t.Errorf("lanes uses %q, want the pinned reusable %q", uses, wantUses)
 	}
-	if !strings.Contains(w.raw, wantUses+" # v2") {
-		t.Errorf("lanes pin lacks the trailing %q version comment", "# v2")
+	if !strings.Contains(w.raw, wantUses+" # v3") {
+		t.Errorf("lanes pin lacks the trailing %q version comment", "# v3")
 	}
 	if strings.Contains(lanes, "steps:") {
 		t.Error("lanes carries inline steps, want a pure reusable call")
@@ -160,6 +160,9 @@ var effectiveGates = map[string]string{
 	"run-govulncheck": "${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'pull_request' && (needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true')) }}",
 	"run-gosec":       "${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'pull_request' && (needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true')) }}",
 	"run-actionlint":  "${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.workflows == 'true') }}",
+	// docs-check is enabled unconditionally (including docs-only PRs) so a
+	// silent docs-check skip cannot pass the suite.
+	"run-docs-check": "true",
 	// The retired gosec lane failed PR and push runs on any finding; the
 	// reusable only fails when asked, so the input stays unconditionally on.
 	"gosec-fail-on-findings": "true",
