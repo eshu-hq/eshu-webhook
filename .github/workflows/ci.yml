@@ -8,9 +8,9 @@
 # aggregator. Only `ci-complete` is ever required in a ruleset.
 #
 # Effective lane set inside `lanes`: lint, test, race, shell, image,
-# boundary, govulncheck, gosec, actionlint. Each run-* input below is the
-# exact expression the retired inline lane used as its `if:` (schedule runs
-# still gate to govulncheck + gosec only).
+# boundary, govulncheck, gosec, actionlint, docs-check. Each run-* input below
+# is the exact expression the retired inline lane used as its `if:` (schedule
+# runs still gate to govulncheck + gosec only; docs-check runs unconditionally).
 #
 # The reusable is pinned to the v3 commit SHA (never a mutable tag). The inline
 # lanes waited on v1 gaps (no govulncheck/gosec path gates, symbol-mode
@@ -199,6 +199,7 @@ jobs:
       # blanket-exclude.
       gosec-fail-on-findings: true
       run-actionlint: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.workflows == 'true') }}
+      run-docs-check: true
 
   scheduled-findings:
     # The reusable runs contents:read-only, so weekly issue filing stays a

@@ -160,6 +160,9 @@ var effectiveGates = map[string]string{
 	"run-govulncheck": "${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'pull_request' && (needs.changes.outputs.deps == 'true' || needs.changes.outputs.workflows == 'true')) }}",
 	"run-gosec":       "${{ github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'pull_request' && (needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true')) }}",
 	"run-actionlint":  "${{ github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.workflows == 'true') }}",
+	// docs-check is enabled unconditionally (including docs-only PRs) so a
+	// silent docs-check skip cannot pass the suite.
+	"run-docs-check": "true",
 	// The retired gosec lane failed PR and push runs on any finding; the
 	// reusable only fails when asked, so the input stays unconditionally on.
 	"gosec-fail-on-findings": "true",
