@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-12-29
-- **Context**: Cross-repo observability unification (`eshu-webhook#69`)
+- **Context**: Cross-repo observability unification
 
 ## Context
 
