@@ -1,7 +1,7 @@
 # Webhook satellite CI gates for eshu-webhook.
 #
 # Thin caller over the shared lane bodies in
-# eshu-hq/.github/.github/workflows/go-collector-ci.yml (v2, pinned below).
+# eshu-hq/.github/.github/workflows/go-collector-ci.yml (v3, pinned below).
 # This file holds the paths-filter `changes` job, the `lanes` call with this
 # repo's run-gate wiring, two caller-side jobs the reusable cannot own
 # (weekly findings issue, SARIF upload), and the required `ci-complete`
@@ -12,10 +12,10 @@
 # exact expression the retired inline lane used as its `if:` (schedule runs
 # still gate to govulncheck + gosec only).
 #
-# The reusable is pinned to the v2 merge commit, never the tag. The inline
+# The reusable is pinned to the v3 commit SHA (never a mutable tag). The inline
 # lanes waited on v1 gaps (no govulncheck/gosec path gates, symbol-mode
 # govulncheck that panics on Go 1.26 SSA, a gosec type-error exit, no
-# actionlint lane); v2 closes them, so the swap is thin.
+# actionlint lane); v2 closed them, and v3 adds docs-check and lane-results.
 #
 # Accepted deltas of the move (documented, not silent):
 # - Check-run names nest under the call (`lanes / lint`, `lanes / race`, ...).
@@ -62,7 +62,7 @@
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 #   actions/download-artifact v7         37930b1c2abaa49bbe596cd826c3c89aef350131
 #   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
-#   eshu-hq/.github v2                   4d01ab90baf5dd77c21cc1ee6bdf701332613449
+#   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
 #   golangci-lint v2.13.0 (config in .golangci.yml)
 #   govulncheck v1.9.0, run with -scan package (Go 1.26 SSA-safe)
@@ -160,7 +160,7 @@ jobs:
     needs: [changes]
     # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
     # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449 # v2
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
     with:
       module: webhook
       go-version-file: go.mod
