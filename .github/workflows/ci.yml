@@ -8,9 +8,9 @@
 # aggregator. Only `ci-complete` is ever required in a ruleset.
 #
 # Effective lane set inside `lanes`: lint, test, race, shell, image,
-# boundary, govulncheck, gosec, actionlint, docs-check. Each run-* input below
+# boundary, govulncheck, gosec, actionlint, docs-check, public-hygiene. Each run-* input below
 # is the exact expression the retired inline lane used as its `if:` (schedule
-# runs still gate to govulncheck + gosec only; docs-check runs unconditionally).
+# runs still gate to govulncheck + gosec only; docs-check and public-hygiene run unconditionally).
 #
 # The reusable is pinned to the v3 commit SHA (never a mutable tag). The inline
 # lanes waited on v1 gaps (no govulncheck/gosec path gates, symbol-mode
@@ -62,7 +62,7 @@
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 #   actions/download-artifact v7         37930b1c2abaa49bbe596cd826c3c89aef350131
 #   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
-#   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
+#   eshu-hq/.github v3                   343f038577d14aee2ea588ee4b85827cc0467a9c
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
 #   golangci-lint v2.13.0 (config in .golangci.yml)
 #   govulncheck v1.9.0, run with -scan package (Go 1.26 SSA-safe)
@@ -76,7 +76,7 @@ on:
   push:
     # Main only: every run-* gate treats a push as "run everything", so an
     # unfiltered trigger ran every lane on every branch push on top of the
-    # pull_request run that applies the path filters (#20).
+    # pull_request run that applies the path filters.
     branches:
       - main
   schedule:
@@ -160,7 +160,7 @@ jobs:
     needs: [changes]
     # No timeout-minutes: the schema forbids it on reusable-call jobs. Each
     # inner lane carries its own timeout, which bounds this job.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: webhook
       go-version-file: go.mod

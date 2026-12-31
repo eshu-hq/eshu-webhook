@@ -17,10 +17,11 @@ import (
 const (
 	ciWorkflowPath = ".github/workflows/ci.yml"
 
-	// wantUses is the pinned reusable: the v3 commit SHA (with docs-check),
-	// never a mutable tag. Tests that reason about reusable behavior derive
-	// from this pin, so a pin move must be re-verified against the new body.
-	wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055"
+	// wantUses is the pinned reusable: the v3 commit SHA (with docs-check and
+	// public-hygiene), never a mutable tag. Tests that reason about reusable
+	// behavior derive from this pin, so a pin move must be re-verified
+	// against the new body.
+	wantUses = "eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c"
 )
 
 var (

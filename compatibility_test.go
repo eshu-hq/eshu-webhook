@@ -13,7 +13,7 @@ import (
 )
 
 // TestIntakeRoutesMatchCoreContract pins the versioned intake route spellings
-// the satellite may call: POST /api/v1/webhook/intake/* (#9377). A route
+// the satellite may call: POST /api/v1/webhook/intake/*. A route
 // drift here breaks every submission while looking healthy locally.
 func TestIntakeRoutesMatchCoreContract(t *testing.T) {
 	t.Parallel()
@@ -40,7 +40,7 @@ func TestIntakeRoutesMatchCoreContract(t *testing.T) {
 
 // TestSubmitterPresentsBearerAuth proves the submitter authenticates every
 // intake call with the operator-configured Bearer [REDACTED] core
-// requires (#9377).
+// requires.
 func TestSubmitterPresentsBearerAuth(t *testing.T) {
 	t.Parallel()
 
