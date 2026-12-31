@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestCIWorkflowPushRunsOnMainOnly pins eshu-hq/eshu-webhook#20: every run-*
+// TestCIWorkflowPushRunsOnMainOnly pins the main-only push trigger: every run-*
 // gate treats a push event as "run everything", so an unfiltered push
 // trigger runs every lane on every branch push, on top of the pull_request
 // run that applies the path filters. A docs-only PR must not run any lane,
